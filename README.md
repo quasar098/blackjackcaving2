@@ -1,7 +1,11 @@
 # blackjack caving 2
 
-now with dark mode and "give up" button
+now with dark mode, "give up" button, bullseye icons, red highlight boxes on correct answer, and filtering
+
+maintains parity with the "daily" version of the original game
 
 https://blackjack-caving.pyjail.club
 
-thx trangium
+https://blackjack-caving.pyjail.club/daily
+
+thx trangium for the original
