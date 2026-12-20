@@ -492,7 +492,20 @@
 
             #game:not(:has(.game-ended)) {
                 .puzzle {
+                    container-type: size;
                     position: relative;
+
+                    @container (max-height: 52px) {
+                        .score-breakdown::before {
+                            content: '(';
+                        }
+                        .score-breakdown::after {
+                            content: ')';
+                        }
+                        .score-label {
+                            display: none;
+                        }
+                    }
                 }
                 .puzzle-status {
                     position: absolute;
@@ -523,7 +536,7 @@
                     white-space: nowrap;
                     margin-top: 19px;
                     font-size: 13px;
-                    margin-bottom: 1px;
+                    margin-bottom: 0px;
                 }
                 .solution-total {
                     margin-right: 7px;
@@ -532,7 +545,7 @@
                     display: inline-block;
                     margin-top: 19px;
                     font-size: 13px;
-                    margin-bottom: 1px;
+                    margin-bottom: 0px;
                 }
                 .bonus-container {
                     position: absolute;
@@ -595,6 +608,7 @@
                     gap: 8px;
                 }
                 .score-line {
+                    line-height: 1;
                     display: flex;
                     flex-direction: column;
                     justify-content: center;
@@ -608,6 +622,9 @@
                 }
                 #current-word-container {
                     display: none;
+                }
+                #game-over {
+                    top: 44px;
                 }
             }
         }
@@ -2000,6 +2017,8 @@
        ============================================================ */
 
     function endGame() {
+
+        submitWord();  // qol autosubmit in case people are too slow at hitting the enter key
 
         /*
             Prevent this from doing anything twice.
