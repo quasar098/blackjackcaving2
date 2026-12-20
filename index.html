@@ -174,7 +174,6 @@
 
         .bonus-container {
             margin-top: 6px;
-            display: flex;
             flex-direction: column;
         }
 
@@ -393,61 +392,224 @@
            SMALL SCREENS
            ========================= */
 
+        :root {
+            --kb-height: 72.3429952vw;
+        }
+
+        /* when small screen use these rules */
         @media (hover: none) or (pointer: coarse)  {
 
             /* Manual keyboard: no input element means no native keyboard. */
+            #iphone-keyboard-overlay {
+                position: fixed;
+                display: none;
+                width: 100vw;
+                left: 0;
+                bottom: 0;
+                z-index: 10000;
+                pointer-events: none;
+                opacity: 0.9;
+            }
+
             #mobile-keyboard {
                 position: fixed;
                 left: 0;
                 right: 0;
                 bottom: 0;
+                height: var(--kb-height);
                 z-index: 40;
 
-                display: grid;
-                grid-template-columns: repeat(10, minmax(0, 1fr));
-                gap: 4px;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: start;
 
-                padding: 6px;
-                background: #f4f4f4;
-                border-top: 1px solid #bbb;
+                background: #1b1b1b;
                 box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.08);
 
                 touch-action: manipulation;
+                user-select: none;
+            }
+
+            .mobile-keyboard-row {
+                display: flex;
+                flex-direction: row;
+                justify-content: center;
+                align-items: center;
             }
 
             .mobile-key {
-                min-width: 0;
-                height: 42px;
                 padding: 0;
+                width: 10vw;
+                height: 13.6vw;
 
                 font-family: monospace;
-                font-size: 16px;
-                font-weight: bold;
-
-                background: white;
-                color: #111;
-                border: 1px solid #aaa;
-                border-radius: 4px;
 
                 cursor: pointer;
                 -webkit-tap-highlight-color: transparent;
                 touch-action: manipulation;
+                display: flex;
+                flex-direction: row;
+                align-items: center;
+                justify-content: center;
             }
 
-            .mobile-key:active {
-                background: #ddd;
+            .mobile-key-background {
+                width: 8.4vw;
+                height: 10.86956522vw;
+                background: #5f5f5f;
+                color: #fbfbfb;
+                border-radius: 4px;
+
+                display: flex;
+                flex-direction: row;
+                justify-content: center;
+                align-items: center;
+
+                font-size: 5.5vw;
+                font-weight: normal;
             }
 
-            .mobile-key.backspace {
-                grid-column: span 1;
+            .backspace-width {
+                width: 15vw;
+                padding-left: 3vw;
             }
-
-            .mobile-key.enter {
-                grid-column: span 3;
+            .backspace-width > .mobile-key-background {
+                width: 10.86956522vw;
+            }
+            .enter-row-fill-remaining-space {
+                width: 75vw;
+            }
+            .enter-width {
+                width: 25vw;
+            }
+            .enter-width > .mobile-key-background {
+                width: 23.4vw;
+            }
+            .dark-mobile-key-background {
+                background-color: #3a3a3a;
             }
 
             #game {
-                padding-bottom: 150px;
+                padding-bottom: var(--kb-height);
+            }
+
+            #game:not(:has(.game-ended)) {
+                .puzzle {
+                    position: relative;
+                }
+                .puzzle-status {
+                    position: absolute;
+                    top: 18px;
+                    left: 5px;
+                }
+                .puzzle-number {
+                    position: absolute;
+                    top: 5px;
+                    left: 5px;
+                }
+                .puzzle-word {
+                    position: absolute;
+                    top: 3px;
+                    right: 5px;
+                }
+                .solution {
+                    position: absolute;
+                }
+                .solution-word {
+                    margin-left: 5px;
+                    width: calc(70% - 5px);
+                    text-align: left;
+                    display: inline-block;
+                    text-overflow: ellipsis;
+                    overflow-x: hidden;
+                    vertical-align: top;
+                    white-space: nowrap;
+                    margin-top: 19px;
+                    font-size: 13px;
+                    margin-bottom: 1px;
+                }
+                .solution-total {
+                    margin-right: 7px;
+                    width: calc(30% - 7px);
+                    text-align: right;
+                    display: inline-block;
+                    margin-top: 19px;
+                    font-size: 13px;
+                    margin-bottom: 1px;
+                }
+                .bonus-container {
+                    position: absolute;
+                    margin-top: 5px;
+                    width: 100%;
+                }
+                .bonus-word {
+                    margin-left: 5px;
+                    width: calc(50% - 5px);
+                    text-align: left;
+                    display: inline-block;
+                    text-overflow: ellipsis;
+                    overflow-x: hidden;
+                    vertical-align: top;
+                    white-space: nowrap;
+                    margin-top: 19px;
+                    font-size: 13px;
+                    margin-bottom: 1px;
+                }
+                .bonus-label {
+                    margin-right: 7px;
+                    width: calc(50% - 8px);
+                    text-align: right;
+                    display: inline-block;
+                    margin-top: 19px;
+                    font-size: 13px;
+                    margin-bottom: 1px;
+                }
+                #puzzles {
+                    align-content: start;
+                    grid-auto-rows: minmax(calc((100vh - var(--kb-height) - 12px - 52px - 40px - 8px - 40px - 8px) / 5), auto);
+                    padding-top: 0;
+                }
+                .puzzle {
+                    height: calc((100vh - var(--kb-height) - 12px - 52px - 40px - 8px - 40px - 8px) / 5);
+                }
+                #current-word-container {
+                    border-top: 1px solid #1e1e1e;
+                    border-left: none;
+                    border-right: none;
+                    border-bottom: none;
+                    position: fixed;
+                    top: auto;
+                    bottom: var(--kb-height);
+                    background-color: #1b1b1b;
+                    left: 0;
+                    right: 0;
+                    border-radius: 0;
+                    height: 40px;
+                    padding: 0;
+                }
+                #current-word {
+                    height: 24px;
+                }
+                .score-breakdown {
+                    display: flex;
+                    flex-direction: row;
+                    justify-content: center;
+                    align-items: center;
+                    gap: 8px;
+                }
+                .score-line {
+                    display: flex;
+                    flex-direction: column;
+                    justify-content: center;
+                    align-items: start;
+                }
+            }
+
+            #game:has(.game-ended) {
+                #mobile-keyboard {
+                    display: none;
+                }
             }
         }
 
@@ -526,6 +688,10 @@
 
         /* Completely absent from the desktop layout. */
         @media (hover: hover) and (pointer: fine)  {
+            #iphone-keyboard-overlay {
+                display: none;
+            }
+
             #mobile-keyboard {
                 display: none;
             }
@@ -572,7 +738,7 @@
             left: 4px;
             top: 0;
             bottom: 0;
-            z-index: 10000;
+            z-index: 20;
             display: flex;
             flex-direction: column;
             justify-content: center;
@@ -657,37 +823,54 @@
         <button id="restart">Play Again</button>
     </div>
 
+    <img id="iphone-keyboard-overlay" src="keyboard.jpg"/>
+
     <div id="mobile-keyboard" aria-label="Keyboard">
-        <button type="button" class="mobile-key" data-key="Q">Q</button>
-        <button type="button" class="mobile-key" data-key="W">W</button>
-        <button type="button" class="mobile-key" data-key="E">E</button>
-        <button type="button" class="mobile-key" data-key="R">R</button>
-        <button type="button" class="mobile-key" data-key="T">T</button>
-        <button type="button" class="mobile-key" data-key="Y">Y</button>
-        <button type="button" class="mobile-key" data-key="U">U</button>
-        <button type="button" class="mobile-key" data-key="I">I</button>
-        <button type="button" class="mobile-key" data-key="O">O</button>
-        <button type="button" class="mobile-key" data-key="P">P</button>
+        <div class="mobile-keyboard-row">
+            <div class="mobile-key" data-key="Q"><div class="mobile-key-background">Q</div></div>
+            <div class="mobile-key" data-key="W"><div class="mobile-key-background">W</div></div>
+            <div class="mobile-key" data-key="E"><div class="mobile-key-background">E</div></div>
+            <div class="mobile-key" data-key="R"><div class="mobile-key-background">R</div></div>
+            <div class="mobile-key" data-key="T"><div class="mobile-key-background">T</div></div>
+            <div class="mobile-key" data-key="Y"><div class="mobile-key-background">Y</div></div>
+            <div class="mobile-key" data-key="U"><div class="mobile-key-background">U</div></div>
+            <div class="mobile-key" data-key="I"><div class="mobile-key-background">I</div></div>
+            <div class="mobile-key" data-key="O"><div class="mobile-key-background">O</div></div>
+            <div class="mobile-key" data-key="P"><div class="mobile-key-background">P</div></div>
+        </div>
 
-        <button type="button" class="mobile-key" data-key="A">A</button>
-        <button type="button" class="mobile-key" data-key="S">S</button>
-        <button type="button" class="mobile-key" data-key="D">D</button>
-        <button type="button" class="mobile-key" data-key="F">F</button>
-        <button type="button" class="mobile-key" data-key="G">G</button>
-        <button type="button" class="mobile-key" data-key="H">H</button>
-        <button type="button" class="mobile-key" data-key="J">J</button>
-        <button type="button" class="mobile-key" data-key="K">K</button>
-        <button type="button" class="mobile-key" data-key="L">L</button>
-        <button type="button" class="mobile-key backspace" data-key="BACKSPACE">⌫</button>
+        <div class="mobile-keyboard-row">
+            <div class="mobile-key" data-key="A"><div class="mobile-key-background">A</div></div>
+            <div class="mobile-key" data-key="S"><div class="mobile-key-background">S</div></div>
+            <div class="mobile-key" data-key="D"><div class="mobile-key-background">D</div></div>
+            <div class="mobile-key" data-key="F"><div class="mobile-key-background">F</div></div>
+            <div class="mobile-key" data-key="G"><div class="mobile-key-background">G</div></div>
+            <div class="mobile-key" data-key="H"><div class="mobile-key-background">H</div></div>
+            <div class="mobile-key" data-key="J"><div class="mobile-key-background">J</div></div>
+            <div class="mobile-key" data-key="K"><div class="mobile-key-background">K</div></div>
+            <div class="mobile-key" data-key="L"><div class="mobile-key-background">L</div></div>
+        </div>
 
-        <button type="button" class="mobile-key" data-key="Z">Z</button>
-        <button type="button" class="mobile-key" data-key="X">X</button>
-        <button type="button" class="mobile-key" data-key="C">C</button>
-        <button type="button" class="mobile-key" data-key="V">V</button>
-        <button type="button" class="mobile-key" data-key="B">B</button>
-        <button type="button" class="mobile-key" data-key="N">N</button>
-        <button type="button" class="mobile-key" data-key="M">M</button>
-        <button type="button" class="mobile-key enter" data-key="ENTER">ENTER</button>
+        <div class="mobile-keyboard-row">
+            <div class="backspace-width"></div>
+            <div class="mobile-key" data-key="Z"><div class="mobile-key-background">Z</div></div>
+            <div class="mobile-key" data-key="X"><div class="mobile-key-background">X</div></div>
+            <div class="mobile-key" data-key="C"><div class="mobile-key-background">C</div></div>
+            <div class="mobile-key" data-key="V"><div class="mobile-key-background">V</div></div>
+            <div class="mobile-key" data-key="B"><div class="mobile-key-background">B</div></div>
+            <div class="mobile-key" data-key="N"><div class="mobile-key-background">N</div></div>
+            <div class="mobile-key" data-key="M"><div class="mobile-key-background">M</div></div>
+            <div class="mobile-key backspace-width" data-key="BACKSPACE">
+                <div class="mobile-key-background dark-mobile-key-background">⌫</div>
+            </div>
+        </div>
+
+        <div class="mobile-keyboard-row">
+            <div class="mobile-key enter-row-fill-remaining-space"></div>
+            <div class="mobile-key enter-width" data-key="ENTER">
+                <div class="mobile-key-background dark-mobile-key-background">enter</div>
+            </div>
+        </div>
     </div>
 </div>
 
@@ -708,6 +891,18 @@
 
 <script>
     "use strict";
+
+    let iphoneKeyboadOverlayElm = document.getElementById("iphone-keyboard-overlay");
+    document.body.addEventListener("keydown", (e) => {
+        if (e.code === "ShiftLeft") {
+            iphoneKeyboadOverlayElm.style.opacity = "0";
+        }
+    })
+    document.body.addEventListener("keyup", (e) => {
+        if (e.code === "ShiftLeft") {
+            iphoneKeyboadOverlayElm.style.opacity = "0.9";
+        }
+    })
 
     /* settings */
 
