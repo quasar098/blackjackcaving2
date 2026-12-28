@@ -48,7 +48,7 @@
         }
 
         h1 {
-            font-size: 22px;
+            font-size: 20px;
             margin: 0;
         }
 
@@ -495,7 +495,7 @@
                     container-type: size;
                     position: relative;
 
-                    @container (max-height: 52px) {
+                    @container (max-height: 23px) {
                         .score-breakdown::before {
                             content: '(';
                         }
@@ -576,11 +576,11 @@
                 }
                 #puzzles {
                     align-content: start;
-                    grid-auto-rows: minmax(calc((100vh - var(--kb-height) - 12px - 52px - 40px - 8px - 32px - 8px) / 5), auto);
+                    grid-auto-rows: minmax(calc((100vh - var(--kb-height) - 12px - 23px - 40px - 8px - 32px - 8px) / 5), auto);
                     padding-top: 0;
                 }
                 .puzzle {
-                    height: calc((100vh - var(--kb-height) - 12px - 52px - 40px - 8px - 32px - 8px) / 5);
+                    height: calc((100vh - var(--kb-height) - 12px - 23px - 40px - 8px - 32px - 8px) / 5);
                 }
                 #current-word-container {
                     border-top: 1px solid #1e1e1e;
@@ -721,7 +721,13 @@
 
         .topleft {
             position: relative;
-            width: 30vw;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            min-width: 0;
+            mask-image: linear-gradient(to right, black calc(100% - 15px), transparent 100%);
+            -webkit-mask-image: linear-gradient(to right, black calc(100% - 15px), transparent 100%);
+            flex: 1;
         }
 
         #url {
