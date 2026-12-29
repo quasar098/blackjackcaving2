@@ -270,7 +270,7 @@ async def main():
         async with serve(
                 connection,
                 "localhost",
-                9020,
+                9030,
                 ssl=ssl_context,
                 origins=[os.getenv("BJC_ORIGIN", "http://localhost:63342")],  # type: ignore[bad-argument-type]
                 max_size=1024 * 1024
@@ -281,7 +281,7 @@ async def main():
         async with serve(
                 connection,
                 "localhost",
-                9020,
+                9030,
                 origins=[os.getenv("BJC_ORIGIN", "http://localhost:63342")],  # type: ignore[bad-argument-type]
                 max_size=1024 * 1024
         ) as server:

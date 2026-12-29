@@ -1036,7 +1036,7 @@
 
     /* server connection */
 
-    let sock = new WebSocket(location.hostname === "localhost" ? "ws://localhost:9020" : "wss://quasar.name:9020");
+    let sock = new WebSocket(location.hostname === "localhost" ? "ws://localhost:9030" : "wss://quasar.name:9030");
     let username;
     let userId = sessionStorage.getItem("blackjack-caving-online-userid");
     if (!userId) {
