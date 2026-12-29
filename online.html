@@ -1,0 +1,2775 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Blackjack Caving 2 Online</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        body {
+            font-family: monospace;
+            background: #0b0b0b;
+            color: #eee;
+            overflow: hidden;
+        }
+
+        #game {
+            position: relative;
+
+            width: min(1100px, 96vw);
+            height: 100vh;
+            margin: auto;
+            padding: 12px 0;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* =========================
+           TOP BAR
+           ========================= */
+
+        #header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-shrink: 0;
+            margin-bottom: 8px;
+        }
+
+        h1 {
+            font-size: 20px;
+            margin: 0;
+        }
+
+        #stats {
+            display: flex;
+            gap: 10px;
+            font-size: 20px;
+            font-weight: bold;
+        }
+
+        #timer {
+            min-width: 55px;
+            text-align: right;
+            padding-left: 10px;
+            margin-left: 3px;
+        }
+
+        #score {
+            padding-left: 10px;
+            border-left: 1px solid #ccc;
+        }
+
+        /* share */
+
+        :not(.game-ended) > #stats > #share {
+            display: none;
+        }
+
+        #share {
+            font-family: monospace;
+            font-size: 11px;
+
+            background: black;
+            color: #eee;
+
+            border: 1px solid #aaa;
+            border-radius: 4px;
+
+            padding: 4px 7px;
+            cursor: pointer;
+        }
+
+        #share:hover {
+            background: #111;
+        }
+
+        /* =========================
+           CURRENT WORD
+           ========================= */
+
+        #current-word-container {
+            height: 45px;
+            flex-shrink: 0;
+            text-align: center;
+        }
+
+        #current-word {
+            height: 28px;
+            font-size: 24px;
+            font-weight: bold;
+            letter-spacing: 3px;
+        }
+
+        #message {
+            height: 17px;
+            font-size: 13px;
+        }
+
+        /* =========================
+           PUZZLES
+           ========================= */
+
+        #puzzles {
+            flex: 1;
+            min-height: 0;
+
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            grid-template-rows: repeat(2, minmax(0, 1fr));
+
+            gap: 8px;
+        }
+
+        .puzzle {
+            min-height: 0;
+            background: black;
+            border: 1px solid #bbb;
+            border-radius: 6px;
+
+            padding: 8px;
+
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+
+            overflow: hidden;
+
+            position: relative;
+        }
+
+        .bullseye {
+            position: absolute;
+            top: 5px;
+            right: 5px;
+            user-select: none;
+            font-size: 18px;
+        }
+
+        .puzzle.solved {
+            background: #002200;
+            border: 1px solid #008800;
+        }
+
+        .puzzle.bonus {
+            background: #00221d;
+            border: 1px solid #008877;
+        }
+
+        .bonus-container {
+            margin-top: 6px;
+            flex-direction: column;
+        }
+
+        .bonus-word {
+            font-size: 13px;
+            font-weight: bold;
+            letter-spacing: 0;
+            margin-top: 4px;
+            margin: 0 0;
+            flex-shrink: 0;
+            display: block;
+            text-align: center;
+        }
+
+        .bonus-label {
+            font-size: 10px;
+            font-weight: normal;
+            letter-spacing: 0;
+            margin: 0 0;
+            display: block;
+            text-align: center;
+        }
+
+        .puzzle-number {
+            color: #777;
+            font-size: 11px;
+            flex-shrink: 0;
+        }
+
+        .puzzle-word {
+            font-size: 24px;
+            font-weight: bold;
+            letter-spacing: 3px;
+            margin: 2px 0;
+            flex-shrink: 0;
+        }
+
+        .puzzle-status {
+            font-size: 11px;
+            color: #555;
+            text-align: center;
+            flex-shrink: 0;
+        }
+
+        /* =========================
+           SOLUTION / SCORE BREAKDOWN
+           ========================= */
+
+        .solution {
+            margin-top: 5px;
+            width: 100%;
+            text-align: left;
+            font-size: 11px;
+            line-height: 1.3;
+            flex-shrink: 0;
+        }
+
+        .solution-word {
+            text-align: center;
+            font-weight: bold;
+            font-size: 13px;
+            margin-bottom: 2px;
+        }
+
+        .solution-total {
+            text-align: center;
+            font-size: 15px;
+            font-weight: bold;
+            margin-bottom: 4px;
+        }
+
+        .score-breakdown {
+            width: fit-content;
+            margin: 0 auto;
+        }
+
+        .score-line {
+            display: grid;
+            grid-template-columns: 10ch 5ch;
+            column-gap: 1ch;
+        }
+
+        .score-label {
+            text-align: left;
+            white-space: nowrap;
+        }
+
+        .score-value {
+            text-align: right;
+        }
+
+        /* =========================
+           ANSWERS
+           ========================= */
+
+        .answers-container {
+            width: 100%;
+            min-height: 0;
+            flex: 1;
+
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+
+            margin-top: 4px;
+        }
+
+        .show-answers {
+            font-family: monospace;
+            font-size: 11px;
+
+            background: black;
+            color: #eee;
+
+            border: 1px solid white;
+            border-radius: 4px;
+
+            padding: 4px 7px;
+            cursor: pointer;
+        }
+
+        .show-answers:hover {
+            background: #111;
+        }
+
+        .answers {
+            width: 100%;
+            min-height: 0;
+
+            overflow-y: auto;
+            overflow-x: hidden;
+
+            margin-top: 4px;
+            padding: 3px;
+
+            font-size: 10px;
+            line-height: 1.35;
+
+            border-top: 1px solid #ddd;
+
+            word-break: break-word;
+        }
+
+        .answer-highlight {
+            font-weight: bold;
+            outline: 1px solid red;
+        }
+
+        /* =========================
+           GAME OVER
+           ========================= */
+
+        #game-over {
+            display: none;
+
+            position: absolute;
+            top: 8px;
+            left: 50%;
+            transform: translateX(-50%);
+
+            text-align: center;
+            padding: 0;
+
+            z-index: 100;
+        }
+
+        #game-over h2 {
+            margin: 0 0 4px;
+            font-size: 20px;
+        }
+
+        #final-score {
+            font-size: 14px;
+            margin-bottom: 6px;
+        }
+
+        #restart {
+            font-family: monospace;
+            font-size: 14px;
+
+            background: black;
+            color: #eee;
+
+            border: 1px solid #999;
+            border-radius: 4px;
+
+            padding: 6px 14px;
+            cursor: pointer;
+        }
+
+        #restart:hover {
+            background: #111;
+        }
+
+        /* =========================
+           SMALL SCREENS
+           ========================= */
+
+        :root {
+            --kb-height: 72.3429952vw;
+        }
+
+        /* when small screen use these rules */
+        @media (hover: none) or (pointer: coarse)  {
+
+            /* Manual keyboard: no input element means no native keyboard. */
+            #iphone-keyboard-overlay {
+                position: fixed;
+                display: none;
+                width: 100vw;
+                left: 0;
+                bottom: 0;
+                z-index: 10000;
+                pointer-events: none;
+                opacity: 0.9;
+            }
+
+            #mobile-keyboard {
+                position: fixed;
+                left: 0;
+                right: 0;
+                bottom: 0;
+                height: calc(var(--kb-height) - (100lvh - 100svh));
+                z-index: 40;
+
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: start;
+
+                background: #1b1b1b;
+                box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.08);
+
+                touch-action: manipulation;
+                user-select: none;
+            }
+
+            .mobile-keyboard-row {
+                display: flex;
+                flex-direction: row;
+                justify-content: center;
+                align-items: center;
+            }
+
+            .mobile-key {
+                padding: 0;
+                width: 10vw;
+                height: 13.6vw;
+
+                font-family: monospace;
+
+                cursor: pointer;
+                -webkit-tap-highlight-color: transparent;
+                touch-action: manipulation;
+                display: flex;
+                flex-direction: row;
+                align-items: center;
+                justify-content: center;
+            }
+
+            .mobile-key-background {
+                width: 8.4vw;
+                height: 10.86956522vw;
+                background: #5f5f5f;
+                color: #fbfbfb;
+                border-radius: 4px;
+
+                display: flex;
+                flex-direction: row;
+                justify-content: center;
+                align-items: center;
+
+                font-size: 5.5vw;
+                font-weight: normal;
+            }
+
+            .backspace-width {
+                width: 15vw;
+                padding-left: 3vw;
+            }
+            .backspace-width > .mobile-key-background {
+                width: 10.86956522vw;
+            }
+            .enter-row-fill-remaining-space {
+                width: 75vw;
+            }
+            .enter-width {
+                width: 25vw;
+            }
+            .enter-width > .mobile-key-background {
+                width: 23.4vw;
+            }
+            .dark-mobile-key-background {
+                background-color: #3a3a3a;
+            }
+
+            #game:not(:has(.game-ended)) {
+                .puzzle {
+                    container-type: size;
+                    position: relative;
+
+                    @container (max-height: 23px) {
+                        .score-breakdown::before {
+                            content: '(';
+                        }
+                        .score-breakdown::after {
+                            content: ')';
+                        }
+                        .score-label {
+                            display: none;
+                        }
+                    }
+                }
+                .puzzle-status {
+                    position: absolute;
+                    top: 18px;
+                    left: 5px;
+                }
+                .puzzle-number {
+                    position: absolute;
+                    top: 5px;
+                    left: 5px;
+                }
+                .puzzle-word {
+                    position: absolute;
+                    top: 3px;
+                    right: 5px;
+                }
+                .solution {
+                    position: absolute;
+                }
+                .solution-word {
+                    margin-left: 5px;
+                    width: calc(70% - 5px);
+                    text-align: left;
+                    display: inline-block;
+                    text-overflow: ellipsis;
+                    overflow-x: hidden;
+                    vertical-align: top;
+                    white-space: nowrap;
+                    margin-top: 19px;
+                    font-size: 13px;
+                    margin-bottom: 0px;
+                }
+                .solution-total {
+                    margin-right: 7px;
+                    width: calc(30% - 7px);
+                    text-align: right;
+                    display: inline-block;
+                    margin-top: 19px;
+                    font-size: 13px;
+                    margin-bottom: 0px;
+                }
+                .bonus-container {
+                    position: absolute;
+                    margin-top: 5px;
+                    width: 100%;
+                }
+                .bonus-word {
+                    margin-left: 5px;
+                    width: calc(50% - 5px);
+                    text-align: left;
+                    display: inline-block;
+                    text-overflow: ellipsis;
+                    overflow-x: hidden;
+                    vertical-align: top;
+                    white-space: nowrap;
+                    margin-top: 19px;
+                    font-size: 13px;
+                    margin-bottom: 1px;
+                }
+                .bonus-label {
+                    margin-right: 7px;
+                    width: calc(50% - 8px);
+                    text-align: right;
+                    display: inline-block;
+                    margin-top: 19px;
+                    font-size: 13px;
+                    margin-bottom: 1px;
+                }
+                #puzzles {
+                    align-content: start;
+                    grid-auto-rows: minmax(calc((100vh - var(--kb-height) - 12px - 23px - 40px - 8px - 32px - 8px) / 5), auto);
+                    padding-top: 0;
+                }
+                .puzzle {
+                    height: calc((100vh - var(--kb-height) - 12px - 23px - 40px - 8px - 32px - 8px) / 5);
+                }
+                #current-word-container {
+                    border-top: 1px solid #1e1e1e;
+                    border-left: none;
+                    border-right: none;
+                    border-bottom: none;
+                    position: fixed;
+                    top: auto;
+                    bottom: calc(var(--kb-height) - (100lvh - 100svh));
+                    background-color: #1b1b1b;
+                    left: 0;
+                    right: 0;
+                    border-radius: 0;
+                    height: 40px;
+                    padding: 0;
+                }
+                #current-word {
+                    height: 24px;
+                }
+                .score-breakdown {
+                    display: flex;
+                    flex-direction: row;
+                    justify-content: center;
+                    align-items: center;
+                    gap: 8px;
+                }
+                .score-line {
+                    line-height: 1;
+                    display: flex;
+                    flex-direction: column;
+                    justify-content: center;
+                    align-items: start;
+                }
+            }
+
+            #game:has(.game-ended) {
+                #mobile-keyboard {
+                    display: none;
+                }
+                #current-word-container {
+                    display: none;
+                }
+                #game-over {
+                    top: 44px;
+                }
+            }
+        }
+
+        @media (max-width: 800px) {
+            #puzzles {
+                grid-template-columns: repeat(2, 1fr);
+                grid-template-rows: none;
+                grid-auto-rows: minmax(180px, auto);
+            }
+
+            body {
+                overflow-y: auto;
+                overflow-x: hidden;
+            }
+
+            /* Sticky only on mobile. Desktop keeps the original layout. */
+            #current-word-container {
+                height: 53px;
+                position: sticky;
+                top: 0;
+                z-index: 30;
+                background: black;
+                padding-top: 4px;
+                padding-bottom: 4px;
+                border: 1px solid white;
+                border-radius: 4px;
+            }
+
+            #puzzles {
+                padding-top: 8px;
+            }
+
+            #current-word-container.game-ended {
+                z-index: -1;
+                position: static;
+            }
+
+            html, body {
+                height: 100%;
+            }
+
+            #game {
+                height: auto;
+                min-height: 100vh;
+            }
+
+            .puzzle {
+                max-height: 500px;
+            }
+
+            #hidden-keyboard-gateway {
+                position: absolute;
+                opacity: 0;
+                font-size: 16px;
+                z-index: 200000;
+                left: 0;
+                top: 0;
+                width: 100vw;
+                height: 100vh;
+                background: red;
+                -webkit-tap-highlight-color: transparent;
+            }
+
+            html, body {
+                overflow-x: hidden;
+            }
+
+            #url {
+                display: none;
+            }
+        }
+
+        /* Completely absent from the desktop layout. */
+        @media (hover: hover) and (pointer: fine)  {
+            #iphone-keyboard-overlay {
+                display: none;
+            }
+
+            #mobile-keyboard {
+                display: none;
+            }
+
+            #hidden-keyboard-gateway {
+                display: none;
+            }
+        }
+
+        @media (hover: hover) and (pointer: fine) and (min-width: 801px) {
+            #small-screen-warn {
+                display: none;
+            }
+        }
+
+        .topleft {
+            position: relative;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            min-width: 0;
+            mask-image: linear-gradient(to right, black calc(100% - 15px), transparent 100%);
+            -webkit-mask-image: linear-gradient(to right, black calc(100% - 15px), transparent 100%);
+            flex: 1;
+        }
+
+        #url {
+            position: absolute;
+            margin-top: 0.5em;
+        }
+
+        button {
+            font-family: monospace;
+            font-size: 11px;
+
+            background: black;
+            color: #eee;
+
+            border: 1px solid #aaa;
+            border-radius: 4px;
+
+            padding: 4px 7px;
+            cursor: pointer;
+        }
+
+        /* settings */
+
+        #open-settings,#close-settings {
+            font-family: monospace;
+            font-size: 11px;
+
+            background: black;
+            color: #eee;
+
+            border: 1px solid #aaa;
+            border-radius: 4px;
+
+            padding: 4px 7px;
+            cursor: pointer;
+        }
+
+        #settings {
+            position: absolute;
+            left: 4px;
+            top: 0;
+            bottom: 0;
+            z-index: 20;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+
+        div#settings-closed {
+            opacity: 0.3;
+        }
+
+        div#settings-closed:hover {
+            opacity: 1;
+        }
+
+        .settings-bg {
+            padding: 3px;
+            background: #030303;
+        }
+
+        input[type="text"] {
+            min-height: 0;
+            background: black;
+            border: 1px solid #bbb;
+            border-radius: 0px;
+
+            display: inline-flex;
+            flex-direction: column;
+            align-items: center;
+
+            overflow: hidden;
+
+            color: white;
+        }
+
+        input:focus {
+            outline: none;
+        }
+
+        div#settings-opened p {
+            margin: 0;
+        }
+
+        p[num]::after {
+            content: " (" attr(num) ")";
+        }
+
+        /* main menu */
+
+        #main-menu {
+            flex: 1;
+            flex-direction: column;
+            display: flex;
+        }
+
+        #create-room-panel {
+            min-height: 0;
+            background: black;
+            border: 1px solid #bbb;
+            border-radius: 6px;
+
+            padding: 8px;
+
+            overflow: hidden;
+
+            position: relative;
+            margin-bottom: 8px;
+        }
+
+        #create-room-button:hover {
+            background: #111;
+        }
+
+        #rooms-list {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            grid-template-rows: 120px auto;
+            gap: 8px;
+        }
+
+        .room-listing {
+            min-height: 0;
+            min-width: 0;
+            background: black;
+            border: 1px solid #bbb;
+            border-radius: 6px;
+
+            padding: 8px;
+
+            position: relative;
+        }
+
+        .room-title {
+            font-weight: bold;
+            width: 100%;
+            white-space: nowrap;
+            overflow: hidden;
+            mask-image: linear-gradient(to right, black calc(100% - 15px), transparent 100%);
+            -webkit-mask-image: linear-gradient(to right, black calc(100% - 15px), transparent 100%);
+        }
+
+        .room-id-span {
+            font-weight: normal;
+            color: #5f5f5f;
+            margin-left: 8px;
+        }
+
+        /* room lobby */
+
+        #room-lobby {
+            flex: 1;
+            max-height: 60vh;
+            flex-direction: column;
+            display: flex;
+        }
+
+        #room-lobby-groups {
+            flex: 1;
+            overflow-y: auto;
+        }
+
+        .room-lobby-group {
+            background-color: #1e1e1e;
+            border-left: 1px solid white;
+            padding-left: 8px;
+            padding-top: 4px;
+            padding-bottom: 4px;
+            margin-bottom: 8px;
+        }
+
+        .room-lobby-user {
+            margin-top: 4px;
+            margin-bottom: 4px;
+        }
+
+        .room-lobby-user-you-span {
+            display: inline-block;
+            width: 7px;
+            height: 7px;
+            background-color: #ffde2b;
+            clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%);
+            margin-left: 4px;
+            vertical-align: middle;
+        }
+
+        /* gameplay container */
+
+        #gameplay {
+            display: flex;
+            flex: 1;
+            flex-direction: column;
+        }
+
+    </style>
+</head>
+
+<body>
+
+<div id="game">
+
+<!--    <input-->
+<!--            type="text"-->
+<!--            id="hidden-keyboard-gateway"-->
+<!--    />-->
+
+    <div id="header">
+        <div class="topleft">
+            <h1>Blackjack Caving 2 Online</h1>
+            <h3 id="url"></h3>
+        </div>
+
+        <div id="stats">
+            <button id="share">Share</button>
+            <div id="timer">2:00</div>
+            <div id="score">0</div>
+        </div>
+    </div>
+
+    <div id="main-menu">
+        <div id="create-room-panel">
+            <h2>PROFILE</h2>
+            <label for="profile-username">Username</label>
+            <input type="text" id="profile-username" placeholder="User">
+            <h2>CREATE ROOM</h2>
+            <label for="create-room-name">Room Name</label>
+            <input type="text" id="create-room-name" placeholder="Unnamed Room">
+            <button id="create-room-button">CREATE</button>
+        </div>
+        <div id="rooms-list">
+
+        </div>
+    </div>
+
+    <div id="room-lobby">
+        <div id="room-lobby-groups">
+
+        </div>
+        <div>
+           <button id="start-game">Start Game</button>
+           <button id="exit-room">Exit Room</button>
+        </div>
+    </div>
+
+    <div id="gameplay">
+        <div id="current-word-container">
+            <div id="current-word"></div>
+            <div id="message"></div>
+        </div>
+
+        <div id="puzzles">
+
+        </div>
+
+        <div id="game-over">
+            <h2>Time's Up!</h2>
+            <div id="final-score"></div>
+            <button id="restart">Play Again</button>
+        </div>
+    </div>
+
+    <img id="iphone-keyboard-overlay" src="keyboard.jpg"/>
+
+    <div id="mobile-keyboard" aria-label="Keyboard">
+        <div class="mobile-keyboard-row">
+            <div class="mobile-key" data-key="Q"><div class="mobile-key-background">Q</div></div>
+            <div class="mobile-key" data-key="W"><div class="mobile-key-background">W</div></div>
+            <div class="mobile-key" data-key="E"><div class="mobile-key-background">E</div></div>
+            <div class="mobile-key" data-key="R"><div class="mobile-key-background">R</div></div>
+            <div class="mobile-key" data-key="T"><div class="mobile-key-background">T</div></div>
+            <div class="mobile-key" data-key="Y"><div class="mobile-key-background">Y</div></div>
+            <div class="mobile-key" data-key="U"><div class="mobile-key-background">U</div></div>
+            <div class="mobile-key" data-key="I"><div class="mobile-key-background">I</div></div>
+            <div class="mobile-key" data-key="O"><div class="mobile-key-background">O</div></div>
+            <div class="mobile-key" data-key="P"><div class="mobile-key-background">P</div></div>
+        </div>
+
+        <div class="mobile-keyboard-row">
+            <div class="mobile-key" data-key="A"><div class="mobile-key-background">A</div></div>
+            <div class="mobile-key" data-key="S"><div class="mobile-key-background">S</div></div>
+            <div class="mobile-key" data-key="D"><div class="mobile-key-background">D</div></div>
+            <div class="mobile-key" data-key="F"><div class="mobile-key-background">F</div></div>
+            <div class="mobile-key" data-key="G"><div class="mobile-key-background">G</div></div>
+            <div class="mobile-key" data-key="H"><div class="mobile-key-background">H</div></div>
+            <div class="mobile-key" data-key="J"><div class="mobile-key-background">J</div></div>
+            <div class="mobile-key" data-key="K"><div class="mobile-key-background">K</div></div>
+            <div class="mobile-key" data-key="L"><div class="mobile-key-background">L</div></div>
+        </div>
+
+        <div class="mobile-keyboard-row">
+            <div class="backspace-width"></div>
+            <div class="mobile-key" data-key="Z"><div class="mobile-key-background">Z</div></div>
+            <div class="mobile-key" data-key="X"><div class="mobile-key-background">X</div></div>
+            <div class="mobile-key" data-key="C"><div class="mobile-key-background">C</div></div>
+            <div class="mobile-key" data-key="V"><div class="mobile-key-background">V</div></div>
+            <div class="mobile-key" data-key="B"><div class="mobile-key-background">B</div></div>
+            <div class="mobile-key" data-key="N"><div class="mobile-key-background">N</div></div>
+            <div class="mobile-key" data-key="M"><div class="mobile-key-background">M</div></div>
+            <div class="mobile-key backspace-width" data-key="BACKSPACE">
+                <div class="mobile-key-background dark-mobile-key-background">⌫</div>
+            </div>
+        </div>
+
+        <div class="mobile-keyboard-row">
+            <div class="mobile-key enter-row-fill-remaining-space"></div>
+            <div class="mobile-key enter-width" data-key="ENTER">
+                <div class="mobile-key-background dark-mobile-key-background">enter</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="settings">
+    <div id="settings-closed">
+        <button id="open-settings">></button>
+    </div>
+    <div id="settings-opened">
+        <div class="settings-bg">
+            <label for="puzzle-filter-regex">Puzzle Filter Regex</label>
+            <input id="puzzle-filter-regex" type="text" placeholder=".*">
+            <p num="22" id="bullseye-length-max-label">Bullseye Max Length</p>
+            <input id="bullseye-length-max" type="range" min="6" max="22">
+        </div>
+        <button id="close-settings"><</button>
+    </div>
+</div>
+
+<script>
+    "use strict";
+
+    /* server connection */
+
+    let sock = new WebSocket(location.hostname === "localhost" ? "ws://localhost:9020" : "wss://quasar.name:9020");
+    let username;
+    let userId = sessionStorage.getItem("blackjack-caving-online-userid");
+    if (!userId) {
+        userId = crypto.randomUUID();
+        sessionStorage.setItem("blackjack-caving-online-userid", userId);
+    }
+
+    function sockPing() {
+        sock.send(JSON.stringify({
+            "userid": userId, "type": "ping"
+        }))
+    }
+
+    function sockListRooms() {
+        sock.send(JSON.stringify({
+            "userid": userId, "type": "list_rooms"
+        }));
+    }
+
+    function sockCreateRoom(name) {
+        username = usernameElm.value;
+        if (username === '') {
+            username = "User";
+        }
+        sock.send(JSON.stringify({
+            "userid": userId, "type": "create_room", "roomname": name, "username": username
+        }));
+    }
+
+    function sockJoinRoom(roomId) {
+        username = usernameElm.value;
+        if (username === '') {
+            username = "User";
+        }
+        sock.send(JSON.stringify({
+            "userid": userId, "type": "join_room", "roomid": roomId, "username": username
+        }));
+    }
+
+    function sockLeaveRoom() {
+        sock.send(JSON.stringify({
+            "userid": userId, "type": "leave_room"
+        }))
+    }
+
+    function sockRoomInfo(roomId) {
+        sock.send(JSON.stringify({
+            "userid": userId, "type": "room_info"
+        }))
+    }
+
+    function sockJoinGroup(groupid) {
+        sock.send(JSON.stringify({
+            "userid": userId, "type": "join_group", "groupid": groupid
+        }))
+    }
+
+    function sockCreateGroup() {
+        sock.send(JSON.stringify({
+            "userid": userId, "type": "create_group"
+        }))
+    }
+
+    sock.addEventListener("open", (event) => {
+        sockListRooms();
+    })
+
+    sock.addEventListener("close", (event) => {
+        alert("disconnected");
+        showMainMenu();
+    })
+
+    sock.addEventListener("message", (event) => {
+        let data = JSON.parse(event.data);
+        if (data["type"] === "error") {
+            alert(data["message"]);
+        } else if (data["type"] === "list_rooms_response") {
+            fetchedRooms = data["rooms"];
+            updateRoomsList();
+        } else if (data["type"] === "join_room_response") {
+            const url = new URL(window.location.href);
+            window.history.pushState({}, '', url);
+            showRoomLobby();
+            sockRoomInfo();
+        } else if (data["type"] === "room_info_response") {
+            fetchedRoomUsers = data["users"];
+            fetchedRoomGroups = data["groups"];
+            showRoomLobby();
+            updateRoomLobby();
+        } else if (data["type"] === "pong") {
+            // do nothing
+        } else if (data["type"] === "leave_room_response") {
+            showMainMenu();
+            sockListRooms();
+        } else {
+            alert(data["type"] + " not implemented");
+        }
+    })
+
+    setInterval(sockPing, 15000);
+
+    let menuState = "";
+
+    /* main menu and room lobby */
+
+    let mainMenuElm = document.getElementById("main-menu");
+    let roomLobbyElm = document.getElementById("room-lobby");
+    let gameplayElm = document.getElementById("gameplay");
+    let usernameElm = document.getElementById("profile-username");
+
+    function showMainMenu() {
+        if (menuState !== "main-menu") {
+            menuState = "main-menu";
+            mainMenuElm.style.display = 'flex';
+            roomLobbyElm.style.display = 'none';
+            gameplayElm.style.display = 'none';
+        }
+    }
+
+    function showRoomLobby() {
+        if (menuState !== "room-lobby") {
+            menuState = "room-lobby";
+            mainMenuElm.style.display = 'none';
+            roomLobbyElm.style.display = 'flex';
+            gameplayElm.style.display = 'none';
+        }
+    }
+
+    function showGameplay() {
+        if (menuState !== "gameplay") {
+            menuState = "gameplay";
+            mainMenuElm.style.display = 'none';
+            roomLobbyElm.style.display = 'none';
+            gameplayElm.style.display = 'flex';
+        }
+    }
+
+    let createRoomButtonElm = document.getElementById("create-room-button");
+    let exitRoomButtonElm = document.getElementById("exit-room");
+    let startGameButtonElm = document.getElementById("start-game");
+    let createRoomNameElm = document.getElementById("create-room-name");
+    let roomLobbyGroupsElm = document.getElementById("room-lobby-groups");
+    let roomsListElm = document.getElementById("rooms-list");
+
+    createRoomButtonElm.addEventListener("click", (e) => {
+        sockCreateRoom(createRoomNameElm.value);
+    });
+
+    exitRoomButtonElm.addEventListener("click", (e) => {
+        sockLeaveRoom();
+    })
+
+    let fetchedRooms = [];
+    let fetchedRoomUsers = {};
+    let fetchedRoomGroups = {};
+
+    function updateRoomsList() {
+        while (roomsListElm.firstElementChild) {
+            roomsListElm.firstElementChild.remove();
+        }
+
+        for (let [roomId, room] of Object.entries(fetchedRooms)) {
+            let roomListing = document.createElement("div");
+            roomListing.classList.add("room-listing");
+
+            let roomTitle = document.createElement("p");
+            roomTitle.classList.add("room-title");
+            roomTitle.innerText = room["roomname"];
+
+            let roomIdSpan = document.createElement("span");
+            roomIdSpan.classList.add("room-id-span");
+            roomIdSpan.innerText = roomId;
+            roomTitle.appendChild(roomIdSpan)
+
+            let roomHeadcount = document.createElement("p");
+            roomHeadcount.innerText = `${room.num_people} people`;
+
+            let roomJoinButton = document.createElement("button");
+            roomJoinButton.classList.add("room-join-button");
+            roomJoinButton.innerText = "JOIN";
+
+            let roomJoinInProgress = false;
+
+            roomJoinButton.addEventListener("click", (e) => {
+                if (!roomJoinInProgress) {
+                    sockJoinRoom(roomId);
+                    roomJoinInProgress = true;
+                }
+            })
+
+            roomListing.appendChild(roomTitle);
+            roomListing.appendChild(roomHeadcount);
+            roomListing.appendChild(roomJoinButton);
+
+            roomsListElm.appendChild(roomListing);
+        }
+    }
+
+    function updateRoomLobby() {
+        while (roomLobbyGroupsElm.firstElementChild) {
+            roomLobbyGroupsElm.firstElementChild.remove();
+        }
+
+        for (let groupid of Object.keys(fetchedRoomGroups)) {
+            let roomLobbyGroup = document.createElement("div");
+            roomLobbyGroup.classList.add("room-lobby-group");
+
+            for (let userid of fetchedRoomGroups[groupid]) {
+                let roomLobbyUser = document.createElement("p");
+                roomLobbyUser.classList.add("room-lobby-user");
+                roomLobbyUser.innerText = fetchedRoomUsers[userid].username;
+
+                if (userid === userId) {
+                    let roomLobbyUserYouSpan = document.createElement("span");
+                    roomLobbyUserYouSpan.classList.add("room-lobby-user-you-span");
+                    roomLobbyUser.appendChild(roomLobbyUserYouSpan);
+                }
+
+                roomLobbyGroup.appendChild(roomLobbyUser);
+            }
+
+            let groupJoinInProgress = false;
+
+            let roomLobbyJoinGroup = document.createElement("button");
+            roomLobbyJoinGroup.classList.add("room-lobby-join-group");
+            roomLobbyJoinGroup.innerText = "Join Team";
+            roomLobbyGroup.appendChild(roomLobbyJoinGroup);
+
+            roomLobbyJoinGroup.addEventListener("click", (e) => {
+                if (!groupJoinInProgress) {
+                    groupJoinInProgress = true;
+                    sockJoinGroup(groupid);
+                }
+            })
+
+            roomLobbyGroupsElm.appendChild(roomLobbyGroup);
+        }
+
+        let groupCreateInProgress = false;
+
+        let createGroupButton = document.createElement("button");
+        createGroupButton.innerText = "Create Team"
+        createGroupButton.addEventListener("click", (e) => {
+            if (!groupCreateInProgress) {
+                groupCreateInProgress = true;
+                sockCreateGroup();
+            }
+        })
+
+        roomLobbyGroupsElm.appendChild(createGroupButton);
+        // <div class="room-lobby-group">
+        //     <p class="room-lobby-user">host</p>
+        //     <p class="room-lobby-user">user2</p>
+        //     <p class="room-lobby-user">user3</p>
+        //     <button class="room-lobby-join-group">Join Group</button>
+        // </div>
+        // <div class="room-lobby-group">
+        //     <p class="room-lobby-user">user4</p>
+        //     <p class="room-lobby-user">user5</p>
+        //     <button class="room-lobby-join-group">Join Group</button>
+        // </div>
+        // <div class="room-lobby-group">
+        //     <p class="room-lobby-user">user6</p>
+        //     <button class="room-lobby-join-group">Join Group</button>
+        // </div>
+    }
+
+    showMainMenu();
+
+    /* mobile kb */
+
+    let iphoneKeyboadOverlayElm = document.getElementById("iphone-keyboard-overlay");
+    let mobileKeyboard = document.getElementById("mobile-keyboard");
+    let currentWordContainer = document.getElementById("current-word-container");
+    document.body.addEventListener("keydown", (e) => {
+        if (e.code === "ShiftLeft") {
+            iphoneKeyboadOverlayElm.style.opacity = "0";
+        }
+    })
+    document.body.addEventListener("keyup", (e) => {
+        if (e.code === "ShiftLeft") {
+            iphoneKeyboadOverlayElm.style.opacity = "0.9";
+        }
+    })
+    mobileKeyboard.style.visibility = "hidden";
+    currentWordContainer.style.visibility = "hidden";
+
+    /* settings */
+
+    let settingsClosedElm = document.getElementById("settings-closed");
+    let settingsOpenedElm = document.getElementById("settings-opened");
+    settingsOpenedElm.style.display = "none";
+    document.getElementById("open-settings").addEventListener("click", () => {
+        settingsClosedElm.style.display = "none";
+        settingsOpenedElm.style.display = "block";
+    })
+    document.getElementById("close-settings").addEventListener("click", () => {
+        settingsClosedElm.style.display = "block";
+        settingsOpenedElm.style.display = "none";
+    })
+    let puzzleFilter = localStorage.getItem("blackjack-caving-puzzle-filter") || "";
+    let puzzleFilterElm = document.getElementById("puzzle-filter-regex");
+    puzzleFilterElm.value = puzzleFilter;
+    puzzleFilterElm.addEventListener("input", () => {
+        puzzleFilter = puzzleFilterElm.value;
+        localStorage.setItem("blackjack-caving-puzzle-filter", puzzleFilter);
+    })
+    let bullseyeLengthMax = localStorage.getItem("blackjack-caving-bullseye-length-max") || "22";
+    let bullseyeLengthMaxElm = document.getElementById("bullseye-length-max");
+    let bullseyeLengthMaxLabelElm = document.getElementById("bullseye-length-max-label");
+    bullseyeLengthMaxElm.value = bullseyeLengthMax;
+    bullseyeLengthMaxLabelElm.setAttribute("num", bullseyeLengthMax);
+    bullseyeLengthMaxElm.addEventListener("input", () => {
+        bullseyeLengthMax = bullseyeLengthMaxElm.value;
+        localStorage.setItem("blackjack-caving-bullseye-length-max", bullseyeLengthMax);
+        bullseyeLengthMaxLabelElm.setAttribute("num", bullseyeLengthMax);
+    })
+
+    // document.getElementById('hidden-keyboard-gateway').focus()
+
+    /*
+     * complete bullshit
+     */
+
+    let seedStr = new URLSearchParams(window.location.search).get("seed");
+    let isCustomSeeded = seedStr !== null;
+    let mySeedStr = seedStr;
+
+    function seededRandom(str) {
+        // mulberry32 but weird
+
+        let seed1 = seedStringToSeedInt(str);
+        let seed2 = seedStringToSeedInt(str.split("").reverse().join(""));
+
+        return function() {
+
+            let t1 = seed1 += 0x6D8B79F5;
+            let t2 = seed2 += 0x6D8B79F5;
+
+            t1 = Math.imul(t1 ^ t1 >>> 15, t1 | 1);
+            t2 = Math.imul(t2 ^ t2 >>> 15, t2 | 1);
+
+            t1 ^= t1 + Math.imul(
+                t1 ^ t1 >>> 7,
+                t1 | 61
+            );
+
+            t2 ^= t2 + Math.imul(
+                t2 ^ t2 >>> 7,
+                t2 | 61
+            );
+
+            return (((t1 ^ t1 >>> 14) >>> 0) / 4294967296 + ((t2 ^ t2 >>> 14) >>> 0)/4294967296/4294967296) % 1.0;
+        };
+    }
+
+
+    function seedStringToSeedInt(str) {
+        let hash = 2166136261;
+
+        for (let i = 0; i < str.length; i++) {
+
+            hash ^= str.charCodeAt(i);
+
+            hash = Math.imul(hash, 16777619);
+        }
+
+        return hash >>> 0;
+    }
+
+    /* ============================================================
+       WORD LIST
+       ============================================================ */
+
+    let wordList = [];
+    let wordSet = new Set();
+
+
+    /* ============================================================
+       SUBSEQUENCE TEST
+       ============================================================
+
+       Returns true iff every character of small appears in big
+       in the same order.
+
+       Example:
+
+           substr("CAT", "CHART") = true
+           substr("CAT", "ACT")   = false
+    */
+
+    function substr(small, big) {
+        let j = 0;
+
+        for (let i = 0; i < big.length && j < small.length; i++) {
+            if (big[i] === small[j]) {
+                j++;
+            }
+        }
+
+        return j === small.length;
+    }
+
+
+    /* ============================================================
+       ANSWERS
+       ============================================================ */
+
+    function answers(sub) {
+        const result = [];
+
+        for (const word of wordList) {
+
+            if (word.length < sub.length) {
+                continue;
+            }
+
+            if (substr(sub, word)) {
+                result.push(word);
+            }
+        }
+
+        return result;
+    }
+
+
+    /* ============================================================
+       RANDOM PUZZLE
+       ============================================================ */
+
+    function randomRack(myrandom, puzzles3, puzzles4) {
+
+        /*
+            3 or 4 letters.
+        */
+
+        let length;
+        if (puzzles3.length && puzzles4.length) {
+            length = myrandom() > 0.416789 ? 4 : 3;  // found by stochastic matrix simulation
+        } else if (puzzles3.length) {
+            length = 3;
+        } else if (puzzles4.length) {
+            length = 4;
+        }
+
+        // let result = "";
+        //
+        // for (let i = 0; i < length; i++) {
+        //     result += String.fromCharCode(
+        //         65 + Math.floor(Math.random() * 26)
+        //     );
+        // }
+        //
+        // return result;
+
+        const puzzleList = length === 4 ? puzzles4 : puzzles3;
+
+        return puzzleList[Math.floor(myrandom() * puzzleList.length)];
+    }
+
+
+    /* ============================================================
+       GENERATE 10 PUZZLES
+       ============================================================ */
+
+    async function generatePuzzles() {
+
+        const puzzles = [];
+
+        const regex = RegExp(puzzleFilter.toUpperCase() || ".*");
+        const validPuzzles3 = (await getFile("valid_puzzles_3.txt"))
+            .toUpperCase()
+            .split(/\r?\n/)
+            .slice(0, -1)
+            .filter(s => s.slice(s.indexOf(",")+1)*1 <= bullseyeLengthMax)
+            .map(s => s.slice(0, s.indexOf(",")))
+            .filter(s => regex.test(s));
+        const validPuzzles4 = (await getFile("valid_puzzles_4.txt"))
+            .toUpperCase()
+            .split(/\r?\n/)
+            .slice(0, -1)
+            .filter(s => s.slice(s.indexOf(",")+1)*1 <= bullseyeLengthMax)
+            .map(s => s.slice(0, s.indexOf(",")))
+            .filter(s => regex.test(s));
+
+        if (isCustomSeeded) {
+            mySeedStr = seedStr;
+        } else {
+            mySeedStr = "";
+            for (let i = 0; i < 10; i++) {
+                mySeedStr += String.fromCharCode(Math.random() * 26 + 97);
+            }
+        }
+
+        const myrandom = seededRandom(mySeedStr);
+
+        for (let i = 0; i < 10; i++) {
+
+            while (true) {
+
+                let rack;
+                let ans;
+                if (validPuzzles3.length || validPuzzles4.length) {
+                    rack = randomRack(myrandom, validPuzzles3, validPuzzles4, i);
+                    ans = answers(rack);
+                    /* Need at least 15 possible answers, all of which are 6+ letters. */
+                    if (ans.length < 15 || ans.some(word => word.length < 6) ) {
+                        continue;
+                    }
+                } else {
+                    rack = ["nov","ali","dre","sul","tsf","ort","his","reg","exl","mao"][i].toUpperCase();
+                    ans = answers(rack);
+                }
+
+                puzzles.push({
+                    rack: rack,
+                    answers: ans,
+
+                    /*
+                        Current best solution for this puzzle.
+                    */
+                    solution: null,
+
+                    /*
+                        Total points currently earned by that
+                        solution.
+                    */
+                    points: 0,
+
+                    solved: false,
+                    bonusWord: null
+                });
+
+                break;
+            }
+        }
+
+        if (validPuzzles3.length || validPuzzles4.length) {
+            // harder puzzles first
+            puzzles.sort((a, b) =>
+                b.answers.length - a.answers.length
+            );
+        }
+
+        return puzzles;
+    }
+
+
+    /* ============================================================
+       GAME STATE
+       ============================================================ */
+
+    let puzzles = [];
+
+    let score = 0;
+
+    let currentWord = "";
+
+    let timeRemaining = 120;
+
+    let timerInterval = null;
+
+    let gameActive = false;
+
+
+    /* ============================================================
+       DISPLAY
+       ============================================================ */
+
+    function updateScore() {
+        document.getElementById("score").textContent =
+            score;
+    }
+
+
+    function updateCurrentWord() {
+        document.getElementById("current-word").textContent =
+            currentWord;
+    }
+
+
+    function updateTimer() {
+
+        const minutes = Math.floor(timeRemaining / 60);
+
+        const seconds = timeRemaining % 60;
+
+        document.getElementById("timer").textContent =
+            `${minutes}:${seconds.toString().padStart(2, "0")}`;
+    }
+
+
+    /* ============================================================
+       PUZZLE RENDERING
+       ============================================================ */
+
+    function isOptimal(puzzle) {
+        if (!puzzle.solved) {
+            return false;
+        }
+        let earnedScore = calculatePoints(puzzle, puzzle.solution).total;
+        return puzzle.answers.every(answer => calculatePoints(puzzle, answer).total <= earnedScore);
+    }
+
+    function renderPuzzles() {
+
+        const container =
+            document.getElementById("puzzles");
+
+        container.innerHTML = "";
+
+        puzzles.forEach((puzzle, index) => {
+
+            const div =
+                document.createElement("div");
+
+            div.className = "puzzle";
+
+            if (puzzle.solved) {
+                div.classList.add("solved");
+            } else if (puzzle.bonusWord) {
+                div.classList.add("bonus");
+            }
+
+
+            /*
+                Puzzle number.
+            */
+
+            const number =
+                document.createElement("div");
+
+            number.className = "puzzle-number";
+
+            number.textContent =
+                `PUZZLE ${index + 1}`;
+
+            div.appendChild(number);
+
+
+            /*
+                Puzzle letters.
+            */
+
+            const rack =
+                document.createElement("div");
+
+            rack.className = "puzzle-word";
+
+            rack.textContent =
+                puzzle.rack;
+
+            div.appendChild(rack);
+
+
+            /*
+                Status.
+            */
+
+            const status =
+                document.createElement("div");
+
+            status.className = "puzzle-status";
+
+            status.textContent = `${puzzle.answers.length} words`;
+
+            div.appendChild(status);
+
+            if (puzzle.bonusWord) {
+                const bonus = document.createElement("div");
+                bonus.className = "bonus-container";
+
+                const bonusWord = document.createElement("span");
+                bonusWord.className = "bonus-word";
+                bonusWord.textContent = puzzle.bonusWord;
+
+                const bonusLabel = document.createElement("span");
+                bonusLabel.className = "bonus-label";
+                bonusLabel.textContent = "(bonus word)";
+
+                bonus.appendChild(bonusWord);
+                bonus.appendChild(bonusLabel);
+                div.appendChild(bonus);
+            }
+
+
+            /*
+                Show current solution and scoring breakdown.
+            */
+
+            if (puzzle.solved) {
+
+                const solution =
+                    document.createElement("div");
+
+                solution.className = "solution";
+
+
+                /*
+                    Word.
+                */
+
+                const word =
+                    document.createElement("div");
+
+                word.className =
+                    "solution-word";
+
+                word.textContent =
+                    puzzle.solution;
+
+                solution.appendChild(word);
+
+
+                /*
+                    Total score.
+                */
+
+                const total =
+                    document.createElement("div");
+
+                total.className =
+                    "solution-total";
+
+                total.textContent =
+                    `+${puzzle.points.total}`;
+
+                solution.appendChild(total);
+
+
+                /*
+                    Breakdown.
+
+                    Each line is a two-column layout:
+
+                        base         +162
+                        shortest     +100
+                        start ≠ V    +100
+                        time          +42
+                */
+
+                const breakdown =
+                    document.createElement("div");
+
+                breakdown.className =
+                    "score-breakdown";
+
+
+                /*
+                    Helper for creating a breakdown row.
+                */
+
+                function addScoreLine(label, value) {
+
+                    const line =
+                        document.createElement("div");
+
+                    line.className =
+                        "score-line";
+
+
+                    const labelElement =
+                        document.createElement("span");
+
+                    labelElement.className =
+                        "score-label";
+
+                    labelElement.textContent =
+                        label;
+
+
+                    const valueElement =
+                        document.createElement("span");
+
+                    valueElement.className =
+                        "score-value";
+
+                    valueElement.textContent =
+                        `+${value}`;
+
+
+                    line.appendChild(labelElement);
+                    line.appendChild(valueElement);
+
+                    breakdown.appendChild(line);
+                }
+
+
+                /*
+                    Base.
+                */
+
+                addScoreLine(
+                    "base",
+                    puzzle.points.base
+                );
+
+
+                /*
+                    Shortest.
+                */
+
+                if (puzzle.points.shortest > 0) {
+
+                    addScoreLine(
+                        "shortest",
+                        puzzle.points.shortest
+                    );
+                }
+
+                /*
+                    Length bonus.
+                */
+
+                if (puzzle.points.lengthBonus > 0) {
+
+                    addScoreLine(
+                        "length",
+                        puzzle.points.lengthBonus
+                    );
+                }
+
+
+                /*
+                    Starting-letter bonus.
+
+                    Instead of the long:
+                        "not starting with V"
+
+                    use:
+                        "start ≠ V"
+                */
+
+                if (puzzle.points.startingLetter > 0) {
+
+                    addScoreLine(
+                        `start ≠ ${puzzle.rack[0]}`,
+                        puzzle.points.startingLetter
+                    );
+                }
+
+
+                /*
+                    Time.
+                */
+
+                addScoreLine(
+                    "time",
+                    puzzle.points.time
+                );
+
+
+                solution.appendChild(breakdown);
+
+                div.appendChild(solution);
+            }
+
+
+            /*
+                Show answers after time is up.
+            */
+
+            if (!gameActive) {
+
+                const answersContainer =
+                    document.createElement("div");
+
+                answersContainer.className =
+                    "answers-container";
+
+
+                const button =
+                    document.createElement("button");
+
+                button.className =
+                    "show-answers";
+
+                button.textContent =
+                    "Show answers";
+
+
+                const answerDiv =
+                    document.createElement("div");
+
+                answerDiv.className =
+                    "answers";
+
+                answerDiv.style.display =
+                    "none";
+
+                let showAllImmediately = true;
+                let show;
+
+                button.addEventListener(
+                    "click",
+                    (show = () => {
+
+                        // Group answers by their total point value.
+                        const groups = new Map();
+
+                        for (const word of puzzle.answers) {
+                            const points =
+                                calculatePoints(puzzle, word).total;
+
+                            if (!groups.has(points)) {
+                                groups.set(points, []);
+                            }
+
+                            groups.get(points).push(word);
+                        }
+
+                        // Highest-scoring answers first.
+                        const sortedGroups =
+                            [...groups.entries()].sort(
+                                (a, b) => b[0] - a[0]
+                            );
+
+                        answerDiv.innerHTML = "";
+
+                        for (const [points, words] of sortedGroups) {
+
+                            // Length + alphabetical order within each point group.
+                            words.sort((a, b) => {
+                                    if (a.length !== b.length) {
+                                        return a.length - b.length;
+                                    }
+                                    return a.localeCompare(b)
+                                }
+                            );
+
+                            const line =
+                                document.createElement("div");
+
+                            let htmlWords = words.map(w => w === puzzle.solution ? `<span class="answer-highlight">${w}</span>` : w)
+
+                            line.innerHTML =
+                                `(${points}+)  ${htmlWords.join(", ")}`;
+
+                            answerDiv.appendChild(line);
+                        }
+
+                        answerDiv.style.display =
+                            "block";
+
+                        button.style.display =
+                            "none";
+                    })
+                );
+
+                if (showAllImmediately) {
+                    show();
+                }
+
+
+                answersContainer.appendChild(button);
+                answersContainer.appendChild(answerDiv);
+
+                div.appendChild(answersContainer);
+
+                // bullseye icon
+                if (isOptimal(puzzle)) {
+                    let bullseyeDiv = document.createElement("div");
+                    bullseyeDiv.className = "bullseye";
+                    bullseyeDiv.textContent = "🎯";
+                    div.appendChild(bullseyeDiv);
+                }
+            }
+
+
+            container.appendChild(div);
+        });
+    }
+
+
+    /* ============================================================
+       MESSAGE
+       ============================================================ */
+
+    let messageTimeout = null;
+
+
+    function showMessage(text) {
+
+        const message =
+            document.getElementById("message");
+
+        message.textContent =
+            text;
+
+        clearTimeout(messageTimeout);
+
+        messageTimeout =
+            setTimeout(() => {
+                message.textContent = "";
+            }, 1000);
+    }
+
+
+    /* ============================================================
+       POINT CALCULATION
+       ============================================================
+
+       Returns BOTH the total and its components.
+    */
+
+    function calculatePoints(puzzle, word) {
+
+        /*
+            BASE
+        */
+
+        const base =
+            25 * Math.round(
+                4 * Math.max(
+                    1,
+                    8 - Math.log2(puzzle.answers.length)
+                )
+            );
+
+
+        /*
+            SHORTEST
+        */
+
+        let shortestLength = Infinity;
+
+        for (const answer of puzzle.answers) {
+            shortestLength =
+                Math.min(
+                    shortestLength,
+                    answer.length
+                );
+        }
+
+        const shortest =
+            word.length === shortestLength
+                ? 250
+                : 0;
+
+
+        /*
+            LENGTH BONUS
+
+            Only applies if the word is NOT the shortest.
+
+            Formula:
+                max(0, 100 - 5 * word.length)
+        */
+
+        const lengthBonus =
+            word.length !== shortestLength
+                ? Math.max(0, 150 - 25 * (word.length - 7))
+                : 0;
+
+
+        /*
+            STARTING LETTER
+        */
+
+        const startingLetter =
+            word[0] !== puzzle.rack[0]
+                ? 250
+                : 0;
+
+
+        /*
+            TIME
+        */
+
+        const time =
+            Math.ceil(
+                25 * timeRemaining / 120
+            );
+
+
+        /*
+            TOTAL
+        */
+
+        const total =
+            base +
+            shortest +
+            lengthBonus +
+            startingLetter +
+            time;
+
+
+        return {
+            total: total,
+            base: base,
+            shortest: shortest,
+            lengthBonus: lengthBonus,
+            startingLetter: startingLetter,
+            time: time
+        };
+    }
+
+
+    /* ============================================================
+       SUBMIT WORD
+       ============================================================ */
+
+    function submitWord() {
+
+        if (!gameActive) {
+            return;
+        }
+
+        if (currentWord.length === 0) {
+            return;
+        }
+
+
+        const word =
+            currentWord;
+
+
+        /*
+            Clear typing area immediately.
+        */
+
+        currentWord = "";
+
+        updateCurrentWord();
+
+
+        /* ========================================================
+           1. IS IT A WORD?
+           ======================================================== */
+
+        if (!wordSet.has(word)) {
+
+            showMessage("Not a word");
+
+            return;
+        }
+
+
+        /* ========================================================
+           2. IS IT AN ANSWER TO ANY PUZZLE?
+           ======================================================== */
+
+        let isCommonAnswer = false;
+
+        for (const puzzle of puzzles) {
+            if (puzzle.answers.includes(word)) {
+                isCommonAnswer = true;
+                break;
+            }
+        }
+
+        /* Rare = in words_alpha.txt but not in CEL22. */
+        const isRareWord = !wordList.includes(word);
+
+        /* Bonus words solve a puzzle using the same subsequence rule. */
+        const bonusPuzzles = isRareWord
+            ? puzzles.filter(puzzle =>
+                word.length >= puzzle.rack.length &&
+                substr(puzzle.rack, word)
+            )
+            : [];
+
+        if (bonusPuzzles.length > 0) {
+            let showedBonus = false;
+
+            for (const puzzle of bonusPuzzles) {
+                // Don't show a bonus word on a puzzle that already has
+                // a correct answer.
+                if (puzzle.solved) {
+                    continue;
+                }
+
+                puzzle.bonusWord = word;
+                showedBonus = true;
+            }
+
+            if (showedBonus) {
+                renderPuzzles();
+
+                showMessage(
+                    `(${word}) bonus word`
+                );
+            } else {
+                showMessage(
+                    "No improvement (bonus word)"
+                );
+            }
+
+            return;
+        }
+
+        if (!isCommonAnswer) {
+            showMessage("Not an answer");
+            return;
+        }
+
+        /* ========================================================
+           3. UPDATE EVERY PUZZLE THAT THIS WORD IMPROVES
+           ======================================================== */
+
+        let totalImprovement = 0;
+        let improvedAny = false;
+
+        for (const puzzle of puzzles) {
+            if (!puzzle.answers.includes(word)) {
+                continue;
+            }
+
+            const newPoints = calculatePoints(puzzle, word);
+            const oldTotal = puzzle.points === 0 ? 0 : puzzle.points.total;
+            const improvement = newPoints.total - oldTotal;
+
+            if (improvement > 0) {
+                puzzle.solution = word;
+                puzzle.points = newPoints;
+                puzzle.solved = true;
+                puzzle.bonusWord = null;
+                totalImprovement += improvement;
+                improvedAny = true;
+            }
+        }
+
+        if (!improvedAny) {
+            showMessage("No improvement");
+            return;
+        }
+
+        score += totalImprovement;
+        updateScore();
+        renderPuzzles();
+
+        showMessage(`+${totalImprovement} (${word})`);
+
+    }
+
+    /* ============================================================
+       KEYBOARD INPUT
+       ============================================================
+
+       There is intentionally no input box.
+
+       The document receives the keyboard events regardless of
+       which part of the page is focused.
+    */
+
+    function handleMobileKey(key) {
+
+        if (!gameActive) {
+            return;
+        }
+
+        if (key === "ENTER") {
+            submitWord();
+            return;
+        }
+
+        if (key === "BACKSPACE") {
+            currentWord = currentWord.slice(0, -1);
+            updateCurrentWord();
+            return;
+        }
+
+        if (/^[A-Z]$/.test(key)) {
+            currentWord += key;
+            updateCurrentWord();
+        }
+    }
+
+    document.querySelectorAll(".mobile-key").forEach(button => {
+
+        button.addEventListener("touchstart", event => {
+            event.preventDefault();
+            handleMobileKey(button.dataset.key);
+        }, { passive: false });
+
+    });
+
+    document.addEventListener("keydown", event => {
+
+        if (!gameActive) {
+            return;
+        }
+
+        if (document.activeElement.tagName.toLowerCase() === "input") {
+            return;
+        }
+
+
+        /*
+            ENTER or SPACE = submit.
+        */
+
+        if (
+            event.key === "Enter" ||
+            event.key === " "
+        ) {
+
+            event.preventDefault();
+
+            submitWord();
+
+            return;
+        }
+
+
+        /*
+            BACKSPACE = delete last letter.
+        */
+
+        if (event.key === "Backspace") {
+
+            event.preventDefault();
+
+            currentWord =
+                currentWord.slice(0, -1);
+
+            updateCurrentWord();
+
+            return;
+        }
+
+
+        /*
+            Only accept letters.
+        */
+
+        if (/^[a-zA-Z]$/.test(event.key) && !event.ctrlKey && !event.altKey && !event.metaKey) {
+
+            event.preventDefault();
+
+            currentWord +=
+                event.key.toUpperCase();
+
+            updateCurrentWord();
+        }
+    });
+
+
+    /* ============================================================
+       TIMER
+       ============================================================ */
+
+    function startTimer() {
+
+        /*
+            In case startTimer is somehow called while an old
+            timer still exists, clear it first.
+        */
+
+        if (timerInterval !== null) {
+
+            clearInterval(timerInterval);
+
+            timerInterval = null;
+        }
+
+
+        timeRemaining = 120;
+
+        updateTimer();
+
+
+        timerInterval =
+            setInterval(() => {
+
+                timeRemaining--;
+
+                if (timeRemaining < 0) {
+                    timeRemaining = 0;
+                }
+
+                updateTimer();
+
+
+                if (timeRemaining === 0) {
+
+                    endGame();
+                }
+
+            }, 1000);
+    }
+
+
+    /* ============================================================
+       END GAME
+       ============================================================ */
+
+    function endGame() {
+
+        submitWord();  // qol autosubmit in case people are too slow at hitting the enter key
+
+        /*
+            Prevent this from doing anything twice.
+        */
+
+        if (!gameActive) {
+            return;
+        }
+
+        gameActive = false;
+
+
+        if (timerInterval !== null) {
+
+            clearInterval(timerInterval);
+
+            timerInterval = null;
+        }
+
+
+        currentWord = "";
+
+        updateCurrentWord();
+
+
+        /*
+            Re-render to show "Show answers" buttons.
+        */
+
+        renderPuzzles();
+
+
+        document.getElementById("game-over")
+            .style.display = "block";
+
+
+        document.getElementById("final-score")
+            .textContent =
+            `Final score: ${score}`;
+
+        document.getElementById("header")
+            .classList.add("game-ended");
+
+        document.getElementById("url").textContent = location.href;
+    }
+
+
+    /* ============================================================
+       START GAME
+       ============================================================ */
+
+    function getFile(filename) {
+        return new Promise((resolve, reject) => {
+            (async () => {
+                const request = window.indexedDB.open("BlackjackCaving", 3);
+
+                request.onupgradeneeded = (e) => {
+                    const db = e.target.result;
+                    if (db.objectStoreNames.contains("files")) {
+                        db.deleteObjectStore("files");
+                    }
+                    db.createObjectStore("files");
+                };
+
+                request.onerror = (event) => {
+                    console.log("error", event.target.error);
+                };
+
+                request.onsuccess = async (event) => {
+                    const db = event.target.result;
+
+                    let gottenKey = await new Promise((resolve2, reject2) => {
+                        const store = db.transaction(["files"], "readwrite").objectStore("files");
+                        let getKeyReq = store.getKey(filename);
+                        getKeyReq.onerror = (e) => { console.log("error", e.target.error); reject2(e) };
+                        getKeyReq.onsuccess = (e) => { resolve2(getKeyReq.result) };
+                    })
+                    if (gottenKey === undefined) {
+                        let resp = await fetch(filename);
+                        if (!resp.ok) {
+                            throw new Error("Could not load " + filename);
+                        }
+                        let text = await resp.text();
+
+                        await new Promise((resolve2, reject2) => {
+                            const store = db.transaction(["files"], "readwrite").objectStore("files");
+                            let putReq = store.put(text, filename);
+                            putReq.onerror = (e) => { console.log("error", e); reject2(e.target.error) };
+                            putReq.onsuccess = (e) => { console.log("success"); resolve2() };
+                        });
+                    }
+                    const store = db.transaction(["files"], "readwrite").objectStore("files");
+                    let getReq = store.get(filename);
+                    getReq.onerror = (event) => { console.log("error", event.target.error); reject(event.target.error) };
+                    getReq.onsuccess = (event) => { resolve(getReq.result) }
+
+                    db.close();
+                };
+            })();
+        });
+    }
+
+    async function loadWordsList() {
+        if (wordList.length === 0) {
+
+            const commonText = await getFile("CEL22.txt");
+
+            const rareText = await getFile("words_alpha.txt");
+
+            wordList = [...new Set(
+                commonText.split(/\r?\n/)
+                    .map(word => word.trim().toUpperCase())
+                    .filter(word => /^[A-Z]+$/.test(word))
+            )];
+
+            wordSet = new Set(
+                rareText.split(/\r?\n/)
+                    .map(word => word.trim().toUpperCase())
+                    .filter(word => /^[A-Z]+$/.test(word))
+            );
+        }
+    }
+
+    async function startGame() {
+
+        document.getElementById("header")
+            .classList.remove("game-ended");
+
+        /*
+            Load CEL22.txt only once.
+        */
+
+        await loadWordsList();
+
+        /*
+            Reset game state.
+        */
+
+        puzzles =
+            await generatePuzzles();
+
+        score =
+            0;
+
+        currentWord =
+            "";
+
+        gameActive =
+            true;
+
+
+        /*
+            Hide game-over display.
+        */
+
+        document.getElementById("game-over")
+            .style.display =
+            "none";
+
+        document.getElementById("url").textContent = "";
+
+        updateScore();
+
+        updateCurrentWord();
+
+        renderPuzzles();
+
+        startTimer();
+    }
+
+
+    /* ============================================================
+       RESTART BUTTON
+       ============================================================ */
+
+    document.getElementById("restart")
+        .addEventListener(
+            "click",
+            () => {
+
+                startGame().catch(error => {
+
+                    console.error(error);
+
+                    document.getElementById("message")
+                        .textContent =
+                        "Error loading word lists";
+                });
+            }
+        );
+
+    if (isCustomSeeded) {
+        document.getElementById("restart").style.display = "none";
+    }
+
+    // share button
+
+    function isOptimal(puzzle) {
+        if (!puzzle.solved) {
+            return false;
+        }
+        let earnedScore = calculatePoints(puzzle, puzzle.solution).total;
+        return puzzle.answers.every(answer => calculatePoints(puzzle, answer).total <= earnedScore);
+    }
+
+    function getResultGrid() {
+
+        const rows = [];
+
+        for (let i = 0; i < 10; i += 5) {
+
+            let row = "";
+
+            for (let j = i; j < i + 5; j++) {
+
+                const puzzle =
+                    puzzles[j];
+
+                if (isOptimal(puzzle)) {
+
+                    row += "🎯";
+
+                } else if (puzzle.solved) {
+
+                    row += "🟩";
+
+                } else if (puzzle.bonusWord) {
+
+                    row += "🟨";
+
+                } else {
+
+                    row += "⬛";
+                }
+            }
+
+            rows.push(row);
+        }
+
+        return rows.join("\n");
+    }
+
+
+    function getShareText() {
+
+        return [
+            isCustomSeeded ? `Blackjack Caving 2 (seed "${seedStr}") - ${score} points`
+                           : `Blackjack Caving 2 - ${score} points`,
+            "",
+            getResultGrid(),
+            "",
+            `https://blackjack-caving.pyjail.club/?seed=${encodeURIComponent(mySeedStr)}`
+        ].join("\n");
+    }
+
+
+    async function shareResult() {
+
+        const text =
+            getShareText();
+
+        try {
+
+            await navigator.clipboard.writeText(text);
+
+            const button =
+                document.getElementById("share");
+
+            button.textContent =
+                "Copied!";
+
+            setTimeout(() => {
+
+                button.textContent =
+                    "Share";
+
+            }, 1200);
+
+        } catch (error) {
+
+            /*
+                Fallback for browsers where the Clipboard API
+                is unavailable.
+            */
+
+            const textarea =
+                document.createElement("textarea");
+
+            textarea.value = text;
+
+            textarea.style.position =
+                "fixed";
+
+            textarea.style.left =
+                "-9999px";
+
+            document.body.appendChild(textarea);
+
+            textarea.select();
+
+            try {
+                document.execCommand("copy");
+            } catch (copyError) {
+                console.error(copyError);
+            }
+
+            document.body.removeChild(textarea);
+
+            const button =
+                document.getElementById("share");
+
+            button.textContent =
+                "Copied!";
+
+            setTimeout(() => {
+
+                button.textContent =
+                    "Share";
+
+            }, 1200);
+        }
+    }
+
+
+    document.getElementById("share")
+        .addEventListener(
+            "click",
+            shareResult
+        );
+
+    /* ============================================================
+       INITIAL START
+       ============================================================ */
+
+    loadWordsList().catch(error => {
+
+        console.error(error);
+
+        document.getElementById("message")
+            .textContent =
+            "Error loading word lists";
+    });
+</script>
+
+</body>
+</html>
