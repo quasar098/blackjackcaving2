@@ -269,23 +269,23 @@ async def main():
 
         async with serve(
                 connection,
-                "localhost",
+                "0.0.0.0",
                 9030,
                 ssl=ssl_context,
                 origins=[os.getenv("BJC_ORIGIN", "http://localhost:63342")],  # type: ignore[bad-argument-type]
                 max_size=1024 * 1024
         ) as server:
-            print("Secure WebSocket server running on wss://localhost:9030")
+            print("Insecure WebSocket server running on ws://0.0.0.0:9030")
             await server.serve_forever()
     else:
         async with serve(
                 connection,
-                "localhost",
+                "0.0.0.0",
                 9030,
                 origins=[os.getenv("BJC_ORIGIN", "http://localhost:63342")],  # type: ignore[bad-argument-type]
                 max_size=1024 * 1024
         ) as server:
-            print("Secure WebSocket server running on wss://localhost:9030")
+            print("Secure WebSocket server running on wss://0.0.0.0:9030")
             await server.serve_forever()
 
 if __name__ == "__main__":
