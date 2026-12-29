@@ -275,7 +275,7 @@ async def main():
                 origins=[os.getenv("BJC_ORIGIN", "http://localhost:63342")],  # type: ignore[bad-argument-type]
                 max_size=1024 * 1024
         ) as server:
-            print("Secure WebSocket server running on wss://localhost:8765")
+            print("Secure WebSocket server running on wss://localhost:9030")
             await server.serve_forever()
     else:
         async with serve(
@@ -285,7 +285,7 @@ async def main():
                 origins=[os.getenv("BJC_ORIGIN", "http://localhost:63342")],  # type: ignore[bad-argument-type]
                 max_size=1024 * 1024
         ) as server:
-            print("Secure WebSocket server running on wss://localhost:8765")
+            print("Secure WebSocket server running on wss://localhost:9030")
             await server.serve_forever()
 
 if __name__ == "__main__":
