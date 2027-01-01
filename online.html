@@ -153,6 +153,21 @@
             position: relative;
         }
 
+        @keyframes flash {
+            from {
+                background: #003300;
+                border: 1px solid #00ff00;
+            }
+            to {
+                background: #002200;
+                border: 1px solid #008800;
+            }
+        }
+
+        .puzzle.solved.improved {
+            animation: 0.4s flash;
+        }
+
         .bullseye {
             position: absolute;
             top: 5px;
@@ -1667,6 +1682,7 @@
                         points: 0,
 
                         solved: false,
+                        improved: false,
                         bonusWord: null
                     });
                 }
@@ -1772,6 +1788,11 @@
                 div.classList.add("solved");
             } else if (puzzle.bonusWord) {
                 div.classList.add("bonus");
+            }
+
+            if (puzzle.improved) {
+                div.classList.add('improved');
+                puzzle.improved = false;
             }
 
 
@@ -2150,7 +2171,7 @@
             let otherGroupName = document.createElement("p");
             otherGroupName.classList.add("other-group-name");
             let groupMembers = Object.values(fetchedRoomGroups[groupId]).map(uid => fetchedRoomUsers[uid].username);
-            otherGroupName.innerText = groupMembers.join(", ");
+            otherGroupName.innerText = `(${score[groupId]}) ${groupMembers.join(", ")}`;
 
             let otherGroupMakeVisible = document.createElement("span");
             otherGroupMakeVisible.innerText = "👁️";
@@ -2462,6 +2483,9 @@
                 puzzle.solution = word;
                 puzzle.points = newPoints;
                 puzzle.solved = true;
+                if (oldTotal !== 0) {
+                    puzzle.improved = true;
+                }
                 puzzle.bonusWord = null;
                 totalImprovement += improvement;
                 improvedAny = true;
