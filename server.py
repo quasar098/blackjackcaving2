@@ -56,7 +56,7 @@ class Room:
         self.groups[group_id] = [userid]
         self.user_to_group[userid] = group_id
 
-    def start_game(self, game_length: int = 5):
+    def start_game(self, game_length: int = 120):
         if self.stage == RoomStage.LOBBY:
             self.stage = RoomStage.IN_GAME
             self.game_end_time = time() + game_length
