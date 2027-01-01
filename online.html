@@ -35,6 +35,10 @@
             flex-direction: column;
         }
 
+        #game:has( > #gameplay > #other-group-gameplay > div) {
+            width: min(1300px, 96vw);
+        }
+
         /* =========================
            TOP BAR
            ========================= */
@@ -343,24 +347,6 @@
         #final-score {
             font-size: 14px;
             margin-bottom: 6px;
-        }
-
-        #restart {
-            font-family: monospace;
-            font-size: 14px;
-
-            background: black;
-            color: #eee;
-
-            border: 1px solid #999;
-            border-radius: 4px;
-
-            padding: 6px 14px;
-            cursor: pointer;
-        }
-
-        #restart:hover {
-            background: #111;
         }
 
         /* =========================
@@ -741,6 +727,7 @@
         }
 
         #settings {
+            visibility: hidden;
             position: absolute;
             left: 4px;
             top: 0;
@@ -895,7 +882,66 @@
         #gameplay {
             display: flex;
             flex: 1;
+            height: 90%;
+            flex-direction: row;
+        }
+
+        #my-group-gameplay {
+            display: flex;
+            flex: 1;
+            height: 100%;
             flex-direction: column;
+        }
+
+        #other-group-gameplay:has(div) {
+            margin-left: 8px;
+            width: 200px;
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            overflow-y: auto;
+        }
+
+        .other-group {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            grid-template-rows: repeat(2, minmax(0, 1fr));
+            gap: 4px;
+        }
+
+        .other-group-puzzle {
+            border-radius: 4px;
+            height: 30px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            border: 1px solid #bbb;
+        }
+
+        .other-group-puzzle.solved {
+            background: #002200;
+            border: 1px solid #008800;
+        }
+
+        .other-group-puzzle.bonus {
+            background: #00221d;
+            border: 1px solid #008877;
+        }
+
+        .other-group-name {
+            width: 100%;
+            white-space: nowrap;
+            overflow-x: hidden;
+            text-overflow: ellipsis;
+            margin-bottom: 4px;
+            padding-bottom: 2px;
+        }
+
+        .other-group-make-visible {
+            border: 1px solid white;
+            border-radius: 3px;
+            cursor: pointer;
+            user-select: none;
         }
 
     </style>
@@ -949,19 +995,25 @@
     </div>
 
     <div id="gameplay">
-        <div id="current-word-container">
-            <div id="current-word"></div>
-            <div id="message"></div>
+        <div id="my-group-gameplay">
+            <div id="current-word-container">
+                <div id="current-word"></div>
+                <div id="message"></div>
+            </div>
+
+            <div id="puzzles">
+
+            </div>
         </div>
 
-        <div id="puzzles">
+        <div id="other-group-gameplay">
 
         </div>
 
         <div id="game-over">
             <h2>Time's Up!</h2>
             <div id="final-score"></div>
-            <button id="restart">Play Again</button>
+            <button id="back-to-lobby">Back to lobby</button>
         </div>
     </div>
 
@@ -1100,6 +1152,25 @@
         }))
     }
 
+    function sockStartGame() {
+        sock.send(JSON.stringify({
+            "userid": userId, "type": "start_game"
+        }))
+    }
+
+    // the "submission" of answers is more like broadcasting b/c having the server grade words is expensive...
+    function sockSubmitWord(word, timeRemaining) {
+        sock.send(JSON.stringify({
+            "userid": userId, "type": "submit_word", "word": word, "time_remaining": timeRemaining
+        }))
+    }
+
+    function sockGameEndCheck(word) {
+        sock.send(JSON.stringify({
+            "userid": userId, "type": "game_end_check"
+        }))
+    }
+
     sock.addEventListener("open", (event) => {
         sockListRooms();
     })
@@ -1131,6 +1202,33 @@
         } else if (data["type"] === "leave_room_response") {
             showMainMenu();
             sockListRooms();
+        } else if (data["type"] === "start_game_response") {
+            let {length, end_time: endTime, seed, group_answers: groupAnswers} = data["room"]["game"];
+            gameEndTime = endTime;
+            gameLength = length;
+            let groups = data["room"]["groups"];
+            groupIds = Object.keys(groups);
+            for (let groupId of groupIds) {
+                for (let { userid } of groups[groupId]) {
+                    if (userid === userId) {
+                        myGroupId = groupId;
+                    }
+                }
+            }
+            seedStr = seed;
+            startGame();
+        } else if (data["type"] === "game_update") {
+            for (let groupId of Object.keys(data["room"]["groups"])) {
+                if (groupIdToSubmittedWordIndex[groupId] < data["room"]["game"]["group_answers"][groupId].length) {
+                    let si = groupIdToSubmittedWordIndex[groupId];
+                    let ei = data["room"]["game"]["group_answers"][groupId].length;
+                    for (let i = si; i < ei; i++) {
+                        submitWord(groupId, data["room"]["game"]["group_answers"][groupId][i][0],
+                                            false, data["room"]["game"]["group_answers"][groupId][i][1]);
+                    }
+                    groupIdToSubmittedWordIndex[groupId] = data["room"]["game"]["group_answers"][groupId].length;
+                }
+            }
         } else {
             alert(data["type"] + " not implemented");
         }
@@ -1177,6 +1275,7 @@
     let createRoomButtonElm = document.getElementById("create-room-button");
     let exitRoomButtonElm = document.getElementById("exit-room");
     let startGameButtonElm = document.getElementById("start-game");
+    let backToLobbyButtonElm = document.getElementById("back-to-lobby");
     let createRoomNameElm = document.getElementById("create-room-name");
     let roomLobbyGroupsElm = document.getElementById("room-lobby-groups");
     let roomsListElm = document.getElementById("rooms-list");
@@ -1184,6 +1283,14 @@
     createRoomButtonElm.addEventListener("click", (e) => {
         sockCreateRoom(createRoomNameElm.value);
     });
+
+    startGameButtonElm.addEventListener("click", (e) => {
+        sockStartGame();
+    })
+
+    backToLobbyButtonElm.addEventListener("click", (e) => {
+        showRoomLobby();
+    })
 
     exitRoomButtonElm.addEventListener("click", (e) => {
         sockLeaveRoom();
@@ -1201,7 +1308,6 @@
         for (let [roomId, room] of Object.entries(fetchedRooms)) {
             let roomListing = document.createElement("div");
             roomListing.classList.add("room-listing");
-
             let roomTitle = document.createElement("p");
             roomTitle.classList.add("room-title");
             roomTitle.innerText = room["roomname"];
@@ -1252,6 +1358,7 @@
                 if (userid === userId) {
                     let roomLobbyUserYouSpan = document.createElement("span");
                     roomLobbyUserYouSpan.classList.add("room-lobby-user-you-span");
+                    roomLobbyUserYouSpan.title = "(You)";
                     roomLobbyUser.appendChild(roomLobbyUserYouSpan);
                 }
 
@@ -1361,15 +1468,13 @@
      * complete bullshit
      */
 
-    let seedStr = new URLSearchParams(window.location.search).get("seed");
-    let isCustomSeeded = seedStr !== null;
-    let mySeedStr = seedStr;
+    let seedStr = "bruh";
 
-    function seededRandom(str) {
+    function seededRandom() {
         // mulberry32 but weird
 
-        let seed1 = seedStringToSeedInt(str);
-        let seed2 = seedStringToSeedInt(str.split("").reverse().join(""));
+        let seed1 = seedStringToSeedInt(seedStr);
+        let seed2 = seedStringToSeedInt(seedStr.split("").reverse().join(""));
 
         return function() {
 
@@ -1504,7 +1609,7 @@
 
     async function generatePuzzles() {
 
-        const puzzles = [];
+        const puzzles = {};
 
         const regex = RegExp(puzzleFilter.toUpperCase() || ".*");
         const validPuzzles3 = (await getFile("valid_puzzles_3.txt"))
@@ -1522,17 +1627,11 @@
             .map(s => s.slice(0, s.indexOf(",")))
             .filter(s => regex.test(s));
 
-        if (isCustomSeeded) {
-            mySeedStr = seedStr;
-        } else {
-            mySeedStr = "";
-            for (let i = 0; i < 10; i++) {
-                mySeedStr += String.fromCharCode(Math.random() * 26 + 97);
-            }
+        const myrandom = seededRandom();
+
+        for (let groupId of groupIds) {
+            puzzles[groupId] = [];
         }
-
-        const myrandom = seededRandom(mySeedStr);
-
         for (let i = 0; i < 10; i++) {
 
             while (true) {
@@ -1551,35 +1650,40 @@
                     ans = answers(rack);
                 }
 
-                puzzles.push({
-                    rack: rack,
-                    answers: ans,
+                for (let groupId of groupIds) {
+                    puzzles[groupId].push({
+                        rack: rack,
+                        answers: ans,
 
-                    /*
+                        /*
                         Current best solution for this puzzle.
                     */
-                    solution: null,
+                        solution: null,
 
-                    /*
+                        /*
                         Total points currently earned by that
                         solution.
                     */
-                    points: 0,
+                        points: 0,
 
-                    solved: false,
-                    bonusWord: null
-                });
+                        solved: false,
+                        bonusWord: null
+                    });
+                }
 
                 break;
             }
         }
 
-        if (validPuzzles3.length || validPuzzles4.length) {
-            // harder puzzles first
-            puzzles.sort((a, b) =>
-                b.answers.length - a.answers.length
-            );
+        for (let groupId of groupIds) {
+            if (validPuzzles3.length || validPuzzles4.length) {
+                // harder puzzles first
+                puzzles[groupId].sort((a, b) =>
+                    b.answers.length - a.answers.length
+                );
+            }
         }
+
 
         return puzzles;
     }
@@ -1589,15 +1693,24 @@
        GAME STATE
        ============================================================ */
 
-    let puzzles = [];
+    let puzzles = {};
 
-    let score = 0;
+    let groupIdToSubmittedWordIndex = {};
+    let groupIds = [];
+    let myGroupId = "";
+    let viewingGroupId = "";
+
+    let score = {};
 
     let currentWord = "";
 
     let timeRemaining = 120;
 
     let timerInterval = null;
+
+    let gameEndTime = null;
+
+    let gameLength = 120;
 
     let gameActive = false;
 
@@ -1608,7 +1721,7 @@
 
     function updateScore() {
         document.getElementById("score").textContent =
-            score;
+            score[myGroupId];
     }
 
 
@@ -1648,7 +1761,7 @@
 
         container.innerHTML = "";
 
-        puzzles.forEach((puzzle, index) => {
+        puzzles[viewingGroupId].forEach((puzzle, index) => {
 
             const div =
                 document.createElement("div");
@@ -2008,6 +2121,81 @@
 
             container.appendChild(div);
         });
+
+        let otherGroupGameplay = document.getElementById("other-group-gameplay");
+
+        while (otherGroupGameplay.firstElementChild) {
+            otherGroupGameplay.removeChild(otherGroupGameplay.firstElementChild);
+        }
+
+        for (let groupId of groupIds) {
+            if (groupId === viewingGroupId) {
+                continue;
+            }
+
+            // <p class="other-group-name">Team A</p>
+            // <div class="other-group">
+            //     <div class="other-group-puzzle solved">200</div>
+            //     <div class="other-group-puzzle"></div>
+            //     <div class="other-group-puzzle solved">100</div>
+            //     <div class="other-group-puzzle bonus"></div>
+            //     <div class="other-group-puzzle solved">420</div>
+            //     <div class="other-group-puzzle solved">999</div>
+            //     <div class="other-group-puzzle bonus"></div>
+            //     <div class="other-group-puzzle solved">200</div>
+            //     <div class="other-group-puzzle"></div>
+            //     <div class="other-group-puzzle"></div>
+            // </div>
+
+            let otherGroupName = document.createElement("p");
+            otherGroupName.classList.add("other-group-name");
+            let groupMembers = Object.values(fetchedRoomGroups[groupId]).map(uid => fetchedRoomUsers[uid].username);
+            otherGroupName.innerText = groupMembers.join(", ");
+
+            let otherGroupMakeVisible = document.createElement("span");
+            otherGroupMakeVisible.innerText = "👁️";
+            if (gameActive) {
+                otherGroupMakeVisible.style.visibility = "none";
+            }
+            otherGroupMakeVisible.classList.add("other-group-make-visible")
+            otherGroupMakeVisible.addEventListener("click", (e) => {
+                viewingGroupId = groupId;
+                renderPuzzles();
+            })
+
+            otherGroupName.prepend(otherGroupMakeVisible);
+
+            otherGroupGameplay.appendChild(otherGroupName);
+
+            let otherGroupElm = document.createElement("div");
+            otherGroupElm.classList.add("other-group");
+
+            puzzles[groupId].forEach((puzzle, index) => {
+                const div =
+                    document.createElement("div");
+
+                div.className = "other-group-puzzle";
+
+                if (puzzle.solved) {
+                    div.classList.add("solved");
+                } else if (puzzle.bonusWord) {
+                    div.classList.add("bonus");
+                }
+
+                if (puzzle.solved) {
+                    if (isOptimal(puzzle)) {
+                        div.innerText = "🎯";
+                    } else {
+                        div.innerText = puzzle.points.total;
+                    }
+                }
+
+                otherGroupElm.appendChild(div);
+            });
+
+            otherGroupGameplay.appendChild(otherGroupElm);
+
+        }
     }
 
 
@@ -2042,7 +2230,11 @@
        Returns BOTH the total and its components.
     */
 
-    function calculatePoints(puzzle, word) {
+    function calculatePoints(puzzle, word, wordTimeRemaining=-1) {
+
+        if (wordTimeRemaining < 0) {
+            wordTimeRemaining = timeRemaining
+        }
 
         /*
             BASE
@@ -2108,7 +2300,7 @@
 
         const time =
             Math.ceil(
-                25 * timeRemaining / 120
+                25 * wordTimeRemaining / gameLength
             );
 
 
@@ -2139,7 +2331,7 @@
        SUBMIT WORD
        ============================================================ */
 
-    function submitWord() {
+    function submitWordLocal() {
 
         if (!gameActive) {
             return;
@@ -2162,6 +2354,11 @@
 
         updateCurrentWord();
 
+        submitWord(myGroupId, word, true)
+    }
+
+    function submitWord(groupId, word, local=false, wordTimeRemaining=-1) {
+
 
         /* ========================================================
            1. IS IT A WORD?
@@ -2181,7 +2378,7 @@
 
         let isCommonAnswer = false;
 
-        for (const puzzle of puzzles) {
+        for (const puzzle of puzzles[groupId]) {
             if (puzzle.answers.includes(word)) {
                 isCommonAnswer = true;
                 break;
@@ -2193,7 +2390,7 @@
 
         /* Bonus words solve a puzzle using the same subsequence rule. */
         const bonusPuzzles = isRareWord
-            ? puzzles.filter(puzzle =>
+            ? puzzles[groupId].filter(puzzle =>
                 word.length >= puzzle.rack.length &&
                 substr(puzzle.rack, word)
             )
@@ -2216,21 +2413,33 @@
             if (showedBonus) {
                 renderPuzzles();
 
-                showMessage(
-                    `(${word}) bonus word`
-                );
+                if (local) {
+                    sockSubmitWord(word, timeRemaining);
+
+                    showMessage(
+                        `(${word}) bonus word`
+                    );
+                }
             } else {
-                showMessage(
-                    "No improvement (bonus word)"
-                );
+                if (local) {
+                    showMessage(
+                        "No improvement (bonus word)"
+                    );
+                }
             }
 
             return;
         }
 
         if (!isCommonAnswer) {
-            showMessage("Not an answer");
+            if (local) {
+                showMessage("Not an answer");
+            }
             return;
+        }
+
+        if (local) {
+            sockSubmitWord(word, timeRemaining);
         }
 
         /* ========================================================
@@ -2240,12 +2449,12 @@
         let totalImprovement = 0;
         let improvedAny = false;
 
-        for (const puzzle of puzzles) {
+        for (const puzzle of puzzles[groupId]) {
             if (!puzzle.answers.includes(word)) {
                 continue;
             }
 
-            const newPoints = calculatePoints(puzzle, word);
+            const newPoints = calculatePoints(puzzle, word, wordTimeRemaining);
             const oldTotal = puzzle.points === 0 ? 0 : puzzle.points.total;
             const improvement = newPoints.total - oldTotal;
 
@@ -2260,15 +2469,19 @@
         }
 
         if (!improvedAny) {
-            showMessage("No improvement");
+            if (local) {
+                showMessage("No improvement");
+            }
             return;
         }
 
-        score += totalImprovement;
+        score[groupId] += totalImprovement;
         updateScore();
         renderPuzzles();
 
-        showMessage(`+${totalImprovement} (${word})`);
+        if (local) {
+            showMessage(`+${totalImprovement} (${word})`);
+        }
 
     }
 
@@ -2289,7 +2502,7 @@
         }
 
         if (key === "ENTER") {
-            submitWord();
+            submitWordLocal();
             return;
         }
 
@@ -2324,7 +2537,6 @@
             return;
         }
 
-
         /*
             ENTER or SPACE = submit.
         */
@@ -2336,7 +2548,7 @@
 
             event.preventDefault();
 
-            submitWord();
+            submitWordLocal();
 
             return;
         }
@@ -2393,30 +2605,30 @@
             timerInterval = null;
         }
 
-
-        timeRemaining = 120;
+        timeRemaining = Math.floor(gameEndTime - Date.now()/1000);
 
         updateTimer();
 
+        setTimeout(() => {
+            timerInterval =
+                setInterval(() => {
 
-        timerInterval =
-            setInterval(() => {
+                    timeRemaining--;
 
-                timeRemaining--;
+                    if (timeRemaining < 0) {
+                        timeRemaining = 0;
+                    }
 
-                if (timeRemaining < 0) {
-                    timeRemaining = 0;
-                }
-
-                updateTimer();
+                    updateTimer();
 
 
-                if (timeRemaining === 0) {
+                    if (timeRemaining === 0) {
 
-                    endGame();
-                }
+                        endGame();
+                    }
 
-            }, 1000);
+                }, 1000);
+        }, ((((gameEndTime - Date.now()/1000) % 1) + 1) % 1) * 1000);
     }
 
 
@@ -2426,7 +2638,7 @@
 
     function endGame() {
 
-        submitWord();  // qol autosubmit in case people are too slow at hitting the enter key
+        submitWordLocal();  // qol autosubmit in case people are too slow at hitting the enter key
 
         /*
             Prevent this from doing anything twice.
@@ -2465,12 +2677,14 @@
 
         document.getElementById("final-score")
             .textContent =
-            `Final score: ${score}`;
+            `Final score: ${score[myGroupId]}`;
 
         document.getElementById("header")
             .classList.add("game-ended");
 
         document.getElementById("url").textContent = location.href;
+
+        setTimeout(sockGameEndCheck, 1000);
     }
 
 
@@ -2552,6 +2766,16 @@
 
     async function startGame() {
 
+        mobileKeyboard.style.visibility = "visible";
+        currentWordContainer.style.visibility = "visible";
+
+        viewingGroupId = myGroupId;
+
+        groupIdToSubmittedWordIndex = {};
+        for (let groupId of groupIds) {
+            groupIdToSubmittedWordIndex[groupId] = 0;
+        }
+
         document.getElementById("header")
             .classList.remove("game-ended");
 
@@ -2568,8 +2792,10 @@
         puzzles =
             await generatePuzzles();
 
-        score =
-            0;
+        score = {};
+        for (let groupId of groupIds) {
+            score[groupId] = 0;
+        }
 
         currentWord =
             "";
@@ -2595,31 +2821,8 @@
         renderPuzzles();
 
         startTimer();
-    }
 
-
-    /* ============================================================
-       RESTART BUTTON
-       ============================================================ */
-
-    document.getElementById("restart")
-        .addEventListener(
-            "click",
-            () => {
-
-                startGame().catch(error => {
-
-                    console.error(error);
-
-                    document.getElementById("message")
-                        .textContent =
-                        "Error loading word lists";
-                });
-            }
-        );
-
-    if (isCustomSeeded) {
-        document.getElementById("restart").style.display = "none";
+        showGameplay();
     }
 
     // share button
@@ -2643,7 +2846,7 @@
             for (let j = i; j < i + 5; j++) {
 
                 const puzzle =
-                    puzzles[j];
+                    puzzles[myGroupId][j];
 
                 if (isOptimal(puzzle)) {
 
@@ -2673,12 +2876,11 @@
     function getShareText() {
 
         return [
-            isCustomSeeded ? `Blackjack Caving 2 (seed "${seedStr}") - ${score} points`
-                           : `Blackjack Caving 2 - ${score} points`,
+            `Blackjack Caving 2 Online (seed "${seedStr}") - ${score[myGroupId]} points`,
             "",
             getResultGrid(),
             "",
-            `https://blackjack-caving.pyjail.club/?seed=${encodeURIComponent(mySeedStr)}`
+            `https://blackjack-caving.pyjail.club/?seed=${encodeURIComponent(seedStr)}`
         ].join("\n");
     }
 

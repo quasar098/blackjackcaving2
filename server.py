@@ -1,27 +1,35 @@
 import asyncio
 import re
 import ssl
-
+from enum import IntEnum
 import websockets
 from websockets.asyncio.server import serve, ServerConnection
 from dotenv import load_dotenv
 import os
 from json import dumps, loads
 from time import time
+from random import choice
+from string import ascii_lowercase
 from uuid import uuid4
 
 load_dotenv()
 
 
 class User:
-    def __init__(self, name: str):
+    def __init__(self, userid: str, name: str):
         self.name = name
+        self.userid = userid
 
     def __repr__(self) -> str:
         return f"User({self.name!a})"
 
-    def to_dict(self) -> dict:
-        return {"username": self.name}
+    def serialize(self) -> dict:
+        return {"username": self.name, "userid": self.userid}
+
+
+class RoomStage(IntEnum):
+    LOBBY = 0
+    IN_GAME = 1
 
 
 class Room:
@@ -30,21 +38,46 @@ class Room:
         self.last_ping_time = time()
         self.users: dict[str, User] = {}
         self.user_to_group: dict[str, str] = {}  # userid --> groupid
-        self.groups: dict[str, list[str]] = {}
+        self.groups: dict[str, list[str]] = {}  # groupid --> [userid, ...]
+        self.stage = RoomStage.LOBBY
+
+        # actual real game info
+        self.game_end_time = 0
+        self.game_length = 0
+        self.game_seed = "seed goes here"
+        self.game_groups_answers: dict[str, list[tuple[str, float]]] = {}  # groupid --> [(submittedword, timeRemaining), ...]
 
     def __repr__(self) -> str:
         return f"Room({self.name})"
 
     def add_person(self, userid: str, username: str):
-        self.users[userid] = User(username)
+        self.users[userid] = User(userid, username)
         group_id = str(uuid4())
         self.groups[group_id] = [userid]
         self.user_to_group[userid] = group_id
 
+    def start_game(self, game_length: int = 5):
+        if self.stage == RoomStage.LOBBY:
+            self.stage = RoomStage.IN_GAME
+            self.game_end_time = time() + game_length
+            self.game_length = game_length
+            self.game_seed = "".join(choice(ascii_lowercase) for _ in range(10))
+            self.game_groups_answers = {k: [] for k in self.groups.keys()}
+
+    def end_game(self):
+        if self.stage == RoomStage.IN_GAME:
+            self.stage = RoomStage.LOBBY
+
     def serialize(self):
         return {
-            "state": "lobby",  # lobby, gameplay, postgame
-            "groups": {group_id: [self.users[group_member] for group_member in group_members] for group_id, group_members in self.groups.items()}
+            "stage": int(self.stage),
+            "groups": {group_id: [self.users[group_member].serialize() for group_member in group_members] for group_id, group_members in self.groups.items()},
+            "game": {
+                "end_time": self.game_end_time,
+                "seed": self.game_seed,
+                "group_answers": self.game_groups_answers,
+                "length": self.game_length
+            }
         }
 
 
@@ -68,7 +101,7 @@ def room_info_response_json(room_id: str):
     return dumps({
         "type": "room_info_response",
         "roomid": room_id,
-        "users": {user_id: user.to_dict() for user_id, user in rooms[room_id].users.items()},
+        "users": {user_id: user.serialize() for user_id, user in rooms[room_id].users.items()},
         "groups": rooms[room_id].groups,
     })
 
@@ -109,7 +142,7 @@ async def connection(websocket):
                 await websocket.send(dumps({
                     "type": "room_info_response",
                     "roomid": user_rooms[my_user_id],
-                    "users": {user_id: user.to_dict() for user_id, user in rooms[user_rooms[my_user_id]].users.items()},
+                    "users": {user_id: user.serialize() for user_id, user in rooms[user_rooms[my_user_id]].users.items()},
                     "groups": rooms[user_rooms[my_user_id]].groups,
                 }))
             first_message = False
@@ -120,7 +153,7 @@ async def connection(websocket):
                 await websocket.send(list_rooms_response_json())
             elif data["type"] == "create_room":
                 if ("roomname" not in data) or (not isinstance(data["roomname"], str)):
-                    await websocket.send(dumps({"type": "error", "message": r"invalid room name"}))
+                    await websocket.send(dumps({"type": "error", "message": "invalid room name"}))
                     break
                 room_name = data["roomname"]
                 if room_name == "":
@@ -129,13 +162,16 @@ async def connection(websocket):
                     await websocket.send(dumps({"type": "error", "message": r"name must match /[a-zA-Z0-9][-a-zA-Z0-9\s]+/"}))
                     continue
                 if ("username" not in data) or (not isinstance(data["username"], str)):
-                    await websocket.send(dumps({"type": "error", "message": r"invalid username"}))
+                    await websocket.send(dumps({"type": "error", "message": "invalid username"}))
                     break
                 if data["username"] in BANNED_USERNAMES:
-                    await websocket.send(dumps({"type": "error", "message": r"invalid username"}))
+                    await websocket.send(dumps({"type": "error", "message": "invalid username"}))
                     break
+                if len(data["username"]) > 22:
+                    await websocket.send(dumps({"type": "error", "message": "too long username"}))
+                    continue
                 if my_user_id in user_rooms:
-                    await websocket.send(dumps({"type": "error", "message": r"you are already in a room"}))
+                    await websocket.send(dumps({"type": "error", "message": "you are already in a room"}))
                     continue
                 new_room_id = str(uuid4())
                 print(f"create room id={new_room_id} name={room_name}")
@@ -151,30 +187,37 @@ async def connection(websocket):
                 websockets.broadcast(main_menu_websockets, list_rooms_response_json())
             elif data["type"] == "join_room":
                 if ("roomid" not in data) or (not isinstance(data["roomid"], str)):
-                    await websocket.send(dumps({"type": "error", "message": r"invalid roomid"}))
+                    await websocket.send(dumps({"type": "error", "message": "invalid roomid"}))
                     break
                 if data["roomid"] not in rooms:
-                    await websocket.send(dumps({"type": "error", "message": r"roomid not found"}))
+                    await websocket.send(dumps({"type": "error", "message": "roomid not found"}))
                     continue
+                room_id = data["roomid"]
                 if ("username" not in data) or (not isinstance(data["username"], str)):
-                    await websocket.send(dumps({"type": "error", "message": r"invalid username"}))
+                    await websocket.send(dumps({"type": "error", "message": "invalid username"}))
                     break
                 if data["username"] in BANNED_USERNAMES:
-                    await websocket.send(dumps({"type": "error", "message": r"invalid username"}))
+                    await websocket.send(dumps({"type": "error", "message": "invalid username"}))
                     break
-                if my_user_id in user_rooms:
-                    await websocket.send(dumps({"type": "error", "message": r"you are already in a room"}))
+                if len(data["username"]) > 22:
+                    await websocket.send(dumps({"type": "error", "message": "too long username"}))
                     continue
-                rooms[data["roomid"]].add_person(my_user_id, data["username"])
-                user_rooms[my_user_id] = data["roomid"]
-                await websocket.send(dumps({"type": "join_room_response", "roomid": data["roomid"]}))
+                if my_user_id in user_rooms:
+                    await websocket.send(dumps({"type": "error", "message": "you are already in a room"}))
+                    continue
+                if rooms[room_id].stage != RoomStage.LOBBY:
+                    await websocket.send(dumps({"type": "error", "message": "room is not in lobby stage"}))
+                    continue
+                rooms[room_id].add_person(my_user_id, data["username"])
+                user_rooms[my_user_id] = room_id
+                await websocket.send(dumps({"type": "join_room_response", "roomid": room_id}))
                 main_menu_websockets = [s for user_id, s in user_websockets.items() if user_id not in user_rooms]
                 websockets.broadcast(main_menu_websockets, list_rooms_response_json())
                 room_websockets = [s for user_id2, s in user_websockets.items() if user_id2 in user_rooms and user_rooms[user_id2] == user_rooms[my_user_id]]
-                websockets.broadcast(room_websockets, room_info_response_json(data["roomid"]))
+                websockets.broadcast(room_websockets, room_info_response_json(room_id))
             elif data["type"] == "leave_room":
                 if my_user_id not in user_rooms:
-                    await websocket.send(dumps({"type": "error", "message": r"you are not in a room"}))
+                    await websocket.send(dumps({"type": "error", "message": "you are not in a room"}))
                     continue
                 room_id = user_rooms[my_user_id]
                 group_id = rooms[room_id].user_to_group[my_user_id]
@@ -194,20 +237,23 @@ async def connection(websocket):
                 }))
             elif data["type"] == "room_info":
                 if my_user_id not in user_rooms:
-                    await websocket.send(dumps({"type": "error", "message": r"you are not in a room"}))
+                    await websocket.send(dumps({"type": "error", "message": "you are not in a room"}))
                     continue
                 await websocket.send(room_info_response_json(user_rooms[my_user_id]))
             elif data["type"] == "join_group":
                 if my_user_id not in user_rooms:
-                    await websocket.send(dumps({"type": "error", "message": r"you are not in a room"}))
+                    await websocket.send(dumps({"type": "error", "message": "you are not in a room"}))
                     continue
                 if ("groupid" not in data) or (not isinstance(data["groupid"], str)):
-                    await websocket.send(dumps({"type": "error", "message": r"invalid groupid"}))
+                    await websocket.send(dumps({"type": "error", "message": "invalid groupid"}))
                     break
                 if data["groupid"] not in rooms[user_rooms[my_user_id]].groups:
-                    await websocket.send(dumps({"type": "error", "message": r"groupid not found"}))
+                    await websocket.send(dumps({"type": "error", "message": "groupid not found"}))
                     continue
                 room_id = user_rooms[my_user_id]
+                if rooms[room_id].stage != RoomStage.LOBBY:
+                    await websocket.send(dumps({"type": "error", "message": "room is not in lobby stage"}))
+                    continue
                 cur_group_id = rooms[room_id].user_to_group[my_user_id]
                 rooms[room_id].groups[cur_group_id].remove(my_user_id)
                 rooms[room_id].groups[data["groupid"]].append(my_user_id)
@@ -218,7 +264,7 @@ async def connection(websocket):
                 websockets.broadcast(room_websockets, room_info_response_json(room_id))
             elif data["type"] == "create_group":
                 if my_user_id not in user_rooms:
-                    await websocket.send(dumps({"type": "error", "message": r"you are not in a room"}))
+                    await websocket.send(dumps({"type": "error", "message": "you are not in a room"}))
                     continue
                 new_group_id = str(uuid4())
                 room_id = user_rooms[my_user_id]
@@ -230,6 +276,56 @@ async def connection(websocket):
                 rooms[room_id].user_to_group[my_user_id] = new_group_id
                 room_websockets = [s for user_id2, s in user_websockets.items() if user_id2 in user_rooms and user_rooms[user_id2] == user_rooms[my_user_id]]
                 websockets.broadcast(room_websockets, room_info_response_json(room_id))
+            elif data["type"] == "start_game":
+                if my_user_id not in user_rooms:
+                    await websocket.send(dumps({"type": "error", "message": "you are not in a room"}))
+                    continue
+                room_id = user_rooms[my_user_id]
+                room = rooms[room_id]
+                if room.stage != RoomStage.LOBBY:
+                    await websocket.send(dumps({"type": "error", "message": "room is not in lobby stage"}))
+                    continue
+                print(f"start game roomid={room_id}")
+                room.start_game()
+                room_websockets = [s for user_id2, s in user_websockets.items() if user_id2 in user_rooms and user_rooms[user_id2] == user_rooms[my_user_id]]
+                websockets.broadcast(room_websockets, dumps({"type": "start_game_response", "room": room.serialize()}))
+            elif data["type"] == "submit_word":
+                if ("word" not in data) or (not isinstance(data["word"], str)):
+                    await websocket.send(dumps({"type": "error", "message": "invalid word"}))
+                    break
+                if ("time_remaining" not in data) or (not isinstance(data["time_remaining"], (int, float))):
+                    await websocket.send(dumps({"type": "error", "message": "invalid time_remaining"}))
+                    break
+                submitted_word = data["word"]
+                if my_user_id not in user_rooms:
+                    await websocket.send(dumps({"type": "error", "message": "you are not in a room"}))
+                    continue
+                room_id = user_rooms[my_user_id]
+                room = rooms[room_id]
+                if room.stage == RoomStage.LOBBY:
+                    await websocket.send(dumps({"type": "error", "message": "room is not in game stage"}))
+                    continue
+                if room.game_end_time+0.5 < time():  # give small grace period for ppl with high ping
+                    await websocket.send(dumps({"type": "error", "message": "game end time has passed"}))
+                room.game_groups_answers[room.user_to_group[my_user_id]].append((submitted_word, data["time_remaining"]))
+                room_websockets = [s for user_id2, s in user_websockets.items() if user_id2 in user_rooms
+                                   and user_rooms[user_id2] == user_rooms[my_user_id]
+                                   and user_id2 != my_user_id]
+                websockets.broadcast(room_websockets, dumps({"type": "game_update", "room": room.serialize()}))
+            elif data["type"] == "game_end_check":
+                if my_user_id not in user_rooms:
+                    await websocket.send(dumps({"type": "error", "message": "you are not in a room"}))
+                    continue
+                room_id = user_rooms[my_user_id]
+                room = rooms[room_id]
+                if room.stage != RoomStage.IN_GAME:
+                    continue
+                if room.game_end_time < time():
+                    room.end_game()
+                    room_websockets = [s for user_id2, s in user_websockets.items() if
+                                       user_id2 in user_rooms and user_rooms[user_id2] == user_rooms[my_user_id]]
+                    websockets.broadcast(room_websockets, dumps({"type": "game_update", "room": room.serialize()}))
+                room.stage = RoomStage.LOBBY
             else:
                 print("invalid message type", data["type"])
                 break
@@ -250,6 +346,7 @@ async def connection(websocket):
             main_menu_websockets = [s for user_id, s in user_websockets.items() if user_id not in user_rooms]
             websockets.broadcast(main_menu_websockets, list_rooms_response_json())
         user_rooms.pop(my_user_id)
+        user_websockets.pop(my_user_id)
 
 
 async def main():

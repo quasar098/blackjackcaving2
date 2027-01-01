@@ -8,4 +8,6 @@ https://blackjack-caving.pyjail.club
 
 https://blackjack-caving.pyjail.club/daily
 
+https://blackjack-caving.pyjail.club/online
+
 thx trangium for the original
