@@ -77,7 +77,8 @@ class Room:
                 "seed": self.game_seed,
                 "group_answers": self.game_groups_answers,
                 "length": self.game_length
-            }
+            },
+            "name": self.name,
         }
 
 
@@ -103,6 +104,7 @@ def room_info_response_json(room_id: str):
         "roomid": room_id,
         "users": {user_id: user.serialize() for user_id, user in rooms[room_id].users.items()},
         "groups": rooms[room_id].groups,
+        "name": rooms[room_id].name,
     })
 
 
@@ -140,11 +142,11 @@ async def connection(websocket):
             user_websockets[data["userid"]] = websocket
             if first_message and my_user_id in user_rooms:
                 await websocket.send(dumps({
-                    "type": "room_info_response",
+                    "type": "join_room_response",
                     "roomid": user_rooms[my_user_id],
-                    "users": {user_id: user.serialize() for user_id, user in rooms[user_rooms[my_user_id]].users.items()},
-                    "groups": rooms[user_rooms[my_user_id]].groups,
+                    "roomname": rooms[user_rooms[my_user_id]].name,
                 }))
+                await websocket.send(room_info_response_json(user_rooms[my_user_id]))
             first_message = False
 
             if data["type"] == "ping":
@@ -206,7 +208,7 @@ async def connection(websocket):
                     await websocket.send(dumps({"type": "error", "message": "you are already in a room"}))
                     continue
                 if rooms[room_id].stage != RoomStage.LOBBY:
-                    await websocket.send(dumps({"type": "error", "message": "room is not in lobby stage"}))
+                    await websocket.send(dumps({"type": "error", "message": "TODO add room spectating"}))
                     continue
                 rooms[room_id].add_person(my_user_id, data["username"])
                 user_rooms[my_user_id] = room_id

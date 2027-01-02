@@ -81,6 +81,10 @@
             display: none;
         }
 
+        :has(#room-lobby[style="display: flex;"]) > #header > #stats > #share {
+            display: block;
+        }
+
         #share {
             font-family: monospace;
             font-size: 11px;
@@ -892,6 +896,11 @@
             vertical-align: middle;
         }
 
+        #room-lobby-name {
+            font-weight: bolder;
+            font-size: 18px;
+        }
+
         /* gameplay container */
 
         #gameplay {
@@ -1000,6 +1009,7 @@
     </div>
 
     <div id="room-lobby">
+        <p id="room-lobby-name"></p>
         <div id="room-lobby-groups">
 
         </div>
@@ -1208,9 +1218,10 @@
             showRoomLobby();
             sockRoomInfo();
         } else if (data["type"] === "room_info_response") {
+            fetchedRoomGroupId = data["roomid"];
             fetchedRoomUsers = data["users"];
             fetchedRoomGroups = data["groups"];
-            showRoomLobby();
+            document.getElementById("room-lobby-name").innerText = data["name"];
             updateRoomLobby();
         } else if (data["type"] === "pong") {
             // do nothing
@@ -1312,8 +1323,11 @@
     })
 
     let fetchedRooms = [];
+    let fetchedRoomGroupId = "";
     let fetchedRoomUsers = {};
     let fetchedRoomGroups = {};
+    let fetchedRoomUsersForGame = {};
+    let fetchedRoomGroupsForGame = {};
 
     function updateRoomsList() {
         while (roomsListElm.firstElementChild) {
@@ -1345,8 +1359,16 @@
                 if (!roomJoinInProgress) {
                     sockJoinRoom(roomId);
                     roomJoinInProgress = true;
+                    setTimeout(() => { roomJoinInProgress = false; }, 1000);
                 }
-            })
+            });
+
+            if (window.location.hash.slice(1) === roomId) {
+                roomJoinButton.click();
+                const url = new URL(window.location.href);
+                url.hash = "";
+                history.replaceState(null, "", url.toString());
+            }
 
             roomListing.appendChild(roomTitle);
             roomListing.appendChild(roomHeadcount);
@@ -1771,7 +1793,6 @@
     }
 
     function renderPuzzles() {
-
         const container =
             document.getElementById("puzzles");
 
@@ -2149,6 +2170,15 @@
             otherGroupGameplay.removeChild(otherGroupGameplay.firstElementChild);
         }
 
+        if (!gameActive) {
+            let otherGroupName = document.createElement("p");
+            otherGroupName.classList.add("other-group-name");
+            let groupMembers = Object.values(fetchedRoomGroupsForGame[viewingGroupId]).map(uid => fetchedRoomUsersForGame[uid].username);
+            otherGroupName.innerText = `Currently viewing ${groupMembers.join(", ")}`;
+
+            otherGroupGameplay.appendChild(otherGroupName);
+        }
+
         for (let groupId of groupIds) {
             if (groupId === viewingGroupId) {
                 continue;
@@ -2170,7 +2200,7 @@
 
             let otherGroupName = document.createElement("p");
             otherGroupName.classList.add("other-group-name");
-            let groupMembers = Object.values(fetchedRoomGroups[groupId]).map(uid => fetchedRoomUsers[uid].username);
+            let groupMembers = Object.values(fetchedRoomGroupsForGame[groupId]).map(uid => fetchedRoomUsersForGame[uid].username);
             otherGroupName.innerText = `(${score[groupId]}) ${groupMembers.join(", ")}`;
 
             let otherGroupMakeVisible = document.createElement("span");
@@ -2708,6 +2738,8 @@
 
         document.getElementById("url").textContent = location.href;
 
+        console.log("bruh");
+
         setTimeout(sockGameEndCheck, 1000);
     }
 
@@ -2799,6 +2831,9 @@
         for (let groupId of groupIds) {
             groupIdToSubmittedWordIndex[groupId] = 0;
         }
+
+        fetchedRoomGroupsForGame = fetchedRoomGroups;
+        fetchedRoomUsersForGame = fetchedRoomUsers;
 
         document.getElementById("header")
             .classList.remove("game-ended");
@@ -2898,6 +2933,10 @@
 
 
     function getShareText() {
+
+        if (menuState === "room-lobby") {
+            return `https://blackjack-caving.pyjail.club/online#${fetchedRoomGroupId}`
+        }
 
         return [
             `Blackjack Caving 2 Online (seed "${seedStr}") - ${score[myGroupId]} points`,
